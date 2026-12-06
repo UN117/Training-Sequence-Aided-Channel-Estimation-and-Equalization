@@ -241,7 +241,7 @@ $$
 $$
 
 $$
-\hat s[n]=\operatorname{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\operatorname{sgn}\!\big(\Im\,\hat y[n]\big),
+\hat s[n]=\mathrm{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\mathrm{sgn}\!\big(\Im\,\hat y[n]\big),
 \qquad
 \hat y[n]=\sum_{k=0}^{M-1} w^{*}[k]\,r[n-k]
 $$
@@ -276,8 +276,10 @@ $$
 **误比特率Bit Error Ratio**：
 
 $$
-\mathrm{BER}=\frac{\#\{\text{erroneous bits}\}}{\#\{\text{total bits}\}}
+\mathrm{BER}=\frac{N_{\text{err}}}{N_{\text{total}}}
 $$
+
+其中 $N_{\text{err}}$ 为判错的比特数，$N_{\text{total}}$ 为参与比较的总比特数。
 
 **归一化均方误差Normalized Mean Square Error与重建信噪比Raconstruction Signal-to-Noise Ratio**（音频载荷的波形保真度）：
 
@@ -322,8 +324,8 @@ $$
 判决即象限判断：
 
 $$
-b_0=\mathbb{1}\big[\Re\,\hat y>0\big],\qquad
-b_1=\mathbb{1}\big[\Im\,\hat y>0\big]
+b_0=\mathbf{1}\big[\Re\,\hat y>0\big],\qquad
+b_1=\mathbf{1}\big[\Im\,\hat y>0\big]
 $$
 
 映射与反映射必须严格互逆，因此两者实现于同一模块（`transform.py`），接收端直接导入。
@@ -350,7 +352,7 @@ $$
 | 随机 $\pm1$ | $p[k]\in\{-1,+1\}$，等概率 | 任意 $N$ |
 | m 序列 | $s[n]=s[n-m]\oplus s[n-1]$，$p[k]=1-2s[k]$ | $N=2^{m}-1$ |
 | 线性扫频 | $p[k]=\exp\left(j\pi k^{2}/N\right)$ | 任意 $N$ |
-| Legendre | $p[k]=\left(\dfrac{k}{N}\right)$ | $N$ 为奇素数 |
+| Legendre | $p[k]=\left(\frac{k}{N}\right)$ | $N$ 为奇素数 |
 | Zadoff-Chu | $p[k]=\exp\left(-j\pi u\,k(k+1)/N\right)$ | $N$ 为奇数，$\gcd(u,N)=1$ |
 
 比较结果：
@@ -580,15 +582,15 @@ $$
 ### 5.5 判决与还原
 
 $$
-\hat s[n]=\operatorname{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\operatorname{sgn}\!\big(\Im\,\hat y[n]\big)
+\hat s[n]=\mathrm{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\mathrm{sgn}\!\big(\Im\,\hat y[n]\big)
 $$
 
 按 §4.2 的反映射取回比特：
 
 $$
-\hat b_{2m}=\mathbb{1}\big[\Re\,\hat s[m]>0\big],
+\hat b_{2m}=\mathbf{1}\big[\Re\,\hat s[m]>0\big],
 \qquad
-\hat b_{2m+1}=\mathbb{1}\big[\Im\,\hat s[m]>0\big]
+\hat b_{2m+1}=\mathbf{1}\big[\Im\,\hat s[m]>0\big]
 $$
 
 `np.packbits` 转字节，按协议参数截断至原始长度 $N_{\text{bytes}}$ 后写出。
