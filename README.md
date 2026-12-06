@@ -1,191 +1,190 @@
-# README
-
 # Training-Sequence-Aided Channel Estimation and Equalization
 
-## 基于训练序列的信道估计与均衡：端到端基带链路的模块化仿真平台
+## Channel Estimation and Equalization Based on Training Sequences: A Modular Simulation Platform for End-to-End Baseband Links
 
-一套纯 Python 的**基带通信链路仿真平台**。发端把任意文件调制为 QPSK 符号并在帧首前置一段已知训练序列；信道层施加多径卷积与高斯噪声；收端仅凭接收信号与预先约定的协议参数，完成帧同步、信道估计、均衡与逐比特还原。
+A pure-Python **baseband communication link simulation platform**. The transmitter modulates an arbitrary file into QPSK symbols and prepends a known training sequence to the head of the frame; the channel layer applies multipath convolution and Gaussian noise; the receiver, with nothing but the received signal and pre-agreed protocol parameters, completes frame timing, channel estimation, equalization, and bit-by-bit recovery.
 
-平台的设计目标是**整条链路贯通、每个环节可拆换**：从训练序列、调制、信道、噪声、同步、估计、均衡到评估，各环节彼此独立、接口固定。研究者若想验证一种新的训练序列、一种新的均衡算法、或一种新的信道模型，只需替换对应模块，其余部分无需改动。音频文件在此充当**端到端正确性的验证载荷**，而非系统的限定用途。
-
----
-
-## 目录
-
-1. 动机与适用范围
-2. 平台架构
-3. 信号模型
-4. 协议规范
-5. 接收机算法
-6. 信道与噪声模型
-7. 扩展指南
-8. 模块与函数参考
-9. 命令行参考
-10. 数据产物
-11. 复杂度与规模
-12. 已知问题
-13. 局限
-14. 环境与复现
-- 附录 A 一次完整运行记录
+The design goal of the platform is **one continuous link in which every stage can be swapped out**: from training sequence, modulation, channel, noise, synchronization, estimation, and equalization through evaluation, the stages are independent of one another and their interfaces are fixed. A researcher who wants to test a new training sequence, a new equalization algorithm, or a new channel model need only replace the corresponding module; nothing else has to change. The audio file serves here as **a payload for verifying end-to-end correctness**, not as the system's intended purpose.
 
 ---
 
-## 1. 动机与适用范围
+## Table of Contents
 
-### 1.1 项目目的
+1. Motivation and Scope
+2. Platform Architecture
+3. Signal Model
+4. Protocol Specification
+5. Receiver Algorithms
+6. Channel and Noise Models
+7. Extension Guide
+8. Module and Function Reference
+9. Command-Line Reference
+10. Data Artifacts
+11. Complexity and Scale
+12. Known Issues
+13. Limitations
+14. Environment and Reproduction
+- Appendix A: A Complete Run Log
 
-一个含噪多径信道会同时带来两类损伤：**符号间干扰（ISI）**与**加性噪声**。若要从中恢复比特，接收机需要完成：
+---
 
-1. 定时
-2. 信道估计
-3. 均衡
+## 1. Motivation and Scope
 
-工程上的标准做法是让发端先发送一段**收发双方都已知**的符号——训练序列（training sequence，亦常称导频 pilot 或探针 probe）——接收端用它同时完成上述三件事。这正是拨号调制解调器、GSM、LTE 等系统的实际机制。
+### 1.1 Purpose of the Project
 
-本平台把这套机制完整实现，并把链路拆成若干**彼此独立、接口固定**的模块：
+A noisy multipath channel inflicts two kinds of damage at once: **intersymbol interference (ISI)** and **additive noise**. To recover bits from it, the receiver must perform:
 
-> **固定的是模块之间的数据契约（符号数组 + 协议参数），不是任何一个算法。
-训练序列、调制、信道、噪声、同步、估计、均衡、评估，每一环都可以替换。**
+1. Timing
+2. Channel estimation
+3. Equalization
+
+The standard engineering practice is to have the transmitter first send a block of symbols **known to both ends** — the training sequence (also commonly called the pilot or probe) — which the receiver uses to accomplish all three tasks at once. This is exactly the mechanism used by dial-up modems, GSM, LTE, and similar systems.
+
+The platform implements this mechanism in full and splits the link into several **mutually independent modules with fixed interfaces**:
+
+> **What is fixed is the data contract between modules (symbol arrays + protocol parameters), not any particular algorithm.
+The training sequence, modulation, channel, noise, synchronization, estimation, equalization, and evaluation can each be replaced.**
 > 
 
-因此它既可以用来实验“某种信道会让链路退化到什么程度”，也可以用来实验“换一种均衡算法能挽回多少”、“换一种训练序列能否改善定时”——比较对象由使用者决定，链路本身不必重建。
+It can therefore be used to experiment with "how far a given channel degrades the link", as well as with "how much a different equalization algorithm can win back" or "whether a different training sequence improves timing" — the object of comparison is up to the user, and the link itself need not be rebuilt.
 
-### 1.2 误区声明
+### 1.2 Common Misconceptions
 
-为避免误读，明确边界：
+To prevent misreading, the boundaries are stated plainly:
 
-- 不是硬件系统，**没有**经过声卡、示波器或 SDR 验证；
-- 不是完整的通信标准实现，**没有**纠错编码、交织、载波同步、定时跟踪；
-- 不是信号增强（denoising）工具——“还原”指**恢复比特**，而非美化音频；
-- 信道作用于**符号序列**，与音频采样率无物理对应关系；音频只是载荷字节。
+- It is not a hardware system; it has **not** been validated through a sound card, an oscilloscope, or an SDR;
+- It is not a complete communication-standard implementation; it has **no** error-correcting coding, interleaving, carrier synchronization, or timing tracking;
+- It is not a denoising tool — "recovery" means **recovering bits**, not beautifying audio;
+- The channel acts on the **symbol sequence** and has no physical correspondence to the audio sample rate; the audio is merely payload bytes.
 
-### 1.3 固定的是接口，不是算法
+### 1.3 What Is Fixed Is the Interface, Not the Algorithm
 
-平台的可复用性并不来自“某个模块写死了”，而来自**模块间数据契约的稳定**。整条链路只依赖两条约定：
+The platform's reusability does not come from "some module being hard-coded" but from **the stability of the data contract between modules**. The entire link rests on only two conventions:
 
-1. 模块之间只传递两类数据：`complex128` 一维符号数组（`.npy`）与 JSON 格式的协议参数。
-2. 接收端只允许看到 `out/rx.npy` 与 `out/probe.json`；真实信道与原始文件对它不可见。
+1. Modules exchange only two kinds of data: a one-dimensional `complex128` symbol array (`.npy`) and protocol parameters in JSON.
+2. The receiver is allowed to see only `out/rx.npy` and `out/probe.json`; the true channel and the original file are invisible to it.
 
-守住这两条，任何一环都可以被替换。按“需要改几处”可分为四类：
+As long as these two conventions hold, any stage can be replaced. By "how many places must change", replacements fall into four categories:
 
-| 类别 | 模块 | 改动位置 | 典型替换 |
+| Category | Modules | Where to change | Typical replacements |
 | --- | --- | --- | --- |
-| **协议类**（收发必须一致） | 训练序列、调制方式、帧结构 | 发端 + 收端 | 换成 m 序列、换成 16QAM、加循环前缀 |
-| **物理类**（只影响传播） | 信道、噪声 | 仅信道端 | 换成实测冲激响应、加瑞利衰落与多普勒 |
-| **接收算法类** | 定时、信道估计、均衡、判决 | 仅收端 | 换成 MMSE、RLS、判决反馈均衡、最大似然序列检测 |
-| **评估类** | 指标、可视化 | 仅评估端 | 增加 PSNR、误差矢量幅度（EVM）、吞吐量 |
+| **Protocol** (transmitter and receiver must agree) | training sequence, modulation scheme, frame structure | transmitter + receiver | m-sequence, 16QAM, cyclic prefix |
+| **Physical** (affects propagation only) | channel, noise | channel side only | measured impulse response, Rayleigh fading with Doppler |
+| **Receiver algorithm** | timing, channel estimation, equalization, decision | receiver side only | MMSE, RLS, decision-feedback equalization, maximum-likelihood sequence detection |
+| **Evaluation** | metrics, visualization | evaluation side only | PSNR, error vector magnitude (EVM), throughput |
 
-> 这张表回答了“我想研究 X 该从哪里下手”：先确认 X 属于哪一类，就知道要改一处还是两处。协议类必须两端同步修改，否则收发使用的假设不一致，链路直接失效；其余三类只改一端即可。
+> This table answers "where do I start if I want to study X": first identify which category X belongs to, and you know whether one place or two must change. Protocol changes must be made at both ends; otherwise the transmitter and receiver operate under inconsistent assumptions and the link fails outright. The other three categories need only one side changed.
 > 
 
-**已经贯通的部分**：上述所有环节均有可用实现，且端到端验证通过（§7）。这意味着任何替换都是在**一个能跑通的基线**上做对照，而不是从零调试链路——这正是本平台与“零散实现几个算法”的区别。
+**What already works**: every stage above has a working implementation and passes end-to-end verification (§7). This means any replacement is compared against **a baseline that already runs**, rather than debugging a link from scratch — which is precisely what distinguishes this platform from "a few scattered algorithm implementations".
 
 ---
 
-## 2. 平台架构
+## 2. Platform Architecture
 
-### 2.1 分层
+### 2.1 Layers
 
 ```mermaid
 flowchart TB
-    subgraph L1["① 离线设计 · probe_*.py / prime_and_m.py"]
+    subgraph L1["① Offline design · probe_*.py / prime_and_m.py"]
         direction LR
-        A1["长度可行性<br/>prime_and_m.py"] --> A2["序列选型<br/>probe_m / probe_zc / probe_random"] --> A3["七种候选对比<br/>probe_compare.py"]
+        A1["Length feasibility<br/>prime_and_m.py"] --> A2["Sequence selection<br/>probe_m / probe_zc / probe_random"] --> A3["Seven-candidate comparison<br/>probe_compare.py"]
     end
-    subgraph L2["② 协议层 · 发端 · transform.py"]
+    subgraph L2["② Protocol layer · transmitter · transform.py"]
         direction LR
-        B1["文件 → 比特"] --> B2["QPSK 映射"] --> B3["组帧"]
+        B1["File → bits"] --> B2["QPSK mapping"] --> B3["Framing"]
     end
-    subgraph L3["③ 物理层 · channel.py"]
+    subgraph L3["③ Physical layer · channel.py"]
         direction LR
-        C1["多径卷积"] --> C2["AWGN"]
+        C1["Multipath convolution"] --> C2["AWGN"]
     end
-    subgraph L4["④ 协议层 · 收端 · restore.py"]
+    subgraph L4["④ Protocol layer · receiver · restore.py"]
         direction LR
-        D1["定时"] --> D2["信道估计"] --> D3["均衡"] --> D4["判决"]
+        D1["Timing"] --> D2["Channel estimation"] --> D3["Equalization"] --> D4["Decision"]
     end
-    subgraph L5["⑤ 评估层 · evaluate.py"]
+    subgraph L5["⑤ Evaluation layer · evaluate.py"]
         direction LR
-        E1["字节层"] --> E2["比特层"] --> E3["音频层"]
+        E1["Byte level"] --> E2["Bit level"] --> E3["Audio level"]
     end
 
-    A3 -.->|"out/probe.json"| B3
+    A3 -.->|"out/probe_for_transform.json"| B3
     B3 -->|"out/tx.npy"| C1
     C2 -->|"out/rx.npy"| D1
-    D4 -->|"还原文件"| E1
+    D4 -->|"Recovered file"| E1
 ```
 
-### 2.2 数据流
+### 2.2 Data Flow
 
 ```mermaid
 flowchart TD
-    SRC["源文件<br/>48 kHz · stereo · 16-bit WAV"] -->|"transform.py"| TX["out/tx.npy<br/>[ 训练序列 Np=127 / QPSK 数据 ]"]
+    SRC["Source file<br/>48 kHz · stereo · 16-bit WAV"] -->|"transform.py"| TX["out/tx.npy<br/>[ training sequence Np=127 / QPSK data ]"]
     TX -->|"channel.py"| RX["out/rx.npy<br/>zeros(37) ++ conv(tx, h) + AWGN"]
-    RX -->|"restore.py"| REC["还原文件<br/>out/recovered.wav / recovered_no.wav"]
-    REC -->|"evaluate.py"| EV["out/evaluate.json<br/>+ 图形窗口"]
-    REC -->|"fix_wav_header.py<br/>仅当容器头损坏"| FIX["out/*_playable.wav"]
+    RX -->|"restore.py"| REC["Recovered file<br/>out/recovered.wav / recovered_no.wav"]
+    REC -->|"evaluate.py"| EV["out/evaluate.json<br/>+ plot windows"]
+    REC -->|"fix_wav_header.py<br/>only if the container header is damaged"| FIX["out/*_playable.wav"]
     FIX -.-> EV
 
-    TX -.- CFG[("out/probe.json<br/>协议参数")]
-    RX -.- TRU[("out/channel_truth.json<br/>真实抽头")]
-    REC -.- EST[("out/channel_estimate*.json<br/>估计结果")]
+    TX -.- CFG[("out/probe.json<br/>protocol parameters")]
+    RX -.- TRU[("out/channel_truth.json<br/>true taps")]
+    REC -.- EST[("out/channel_estimate*.json<br/>estimation results")]
 ```
 
-### 2.3 模块清单
+### 2.3 Module Inventory
 
-| 文件 | 角色 | 输入 | 输出 |
+| File | Role | Input | Output |
 | --- | --- | --- | --- |
-| `prime_and_m.py` | 求解长度的可行集 | — | 终端 |
-| `probe_m.py` | m 序列最优配置搜索 | — | 终端 |
-| `probe_zc.py` | ZC 根指数搜索 | — | 终端 |
-| `probe_random.py` | 随机序列最优种子搜索 | — | 终端 |
-| `probe_compare.py` | 七种候选对比并选优 | 三族最优配置 | `out/probe.json`、图形窗口 |
-| `transform.py` | 调制与组帧 | 源文件、`out/probe.json` | `out/tx.npy`、`out/probe.json` |
-| `channel.py` | **物理层**：多径 + 噪声 | `out/tx.npy` | `out/rx.npy`、`out/channel_truth.json` |
-| `restore.py` | 接收机 | `out/rx.npy`、`out/probe.json` | 还原文件、`out/channel_estimate*.json` |
-| `fix_wav_header.py` | 容器头重建 | 损坏的还原文件 | 可播放 WAV |
-| `evaluate.py` | 评估与可视化 | 原始文件、还原文件 | `out/evaluate.json`、图形窗口 |
+| `prime_and_m.py` | Solves for the feasible set of lengths | — | terminal |
+| `probe_m.py` | Optimal m-sequence configuration search | — | terminal |
+| `probe_zc.py` | ZC root-index search | — | terminal |
+| `probe_random.py` | Optimal-seed search for random sequences | — | terminal |
+| `probe_compare.py` | Compares seven candidates and picks the winner | best configurations of the three families | `out/probe_for_transform.json`, plot windows |
+| `transform.py` | Modulation and framing | source file, `out/probe_for_transform.json` | `out/tx.npy`, `out/probe.json` |
+| `channel.py` | **Physical layer**: multipath + noise | `out/tx.npy` | `out/rx.npy`, `out/channel_truth.json` |
+| `restore.py` | Receiver | `out/rx.npy`, `out/probe.json` | recovered file, `out/channel_estimate*.json` |
+| `fix_wav_header.py` | Container header reconstruction | damaged recovered file | playable WAV |
+| `evaluate.py` | Evaluation and visualization | original file, recovered file | `out/evaluate.json`, plot windows |
 
-### 2.4 文件契约
+### 2.4 File Contracts
 
-接收机可见的信息被严格限制为两项：**接收信号**与**协议参数**。真实信道参数与原始文件对接收机不可见。
+The information visible to the receiver is strictly limited to two items: **the received signal** and **the protocol parameters**. The true channel parameters and the original file are invisible to the receiver.
 
-| 文件 | 写者 | 读者 | 内容 |
+| File | Writer | Reader | Content |
 | --- | --- | --- | --- |
-| `out/probe.json` | `probe_compare.py`（探针选择）`transform.py`（补帧参数） | `transform.py`、`restore.py`、`evaluate.py` | 探针类型/长度/根指数、源文件名、字节数、符号数 |
-| `out/channel_truth.json` | `channel.py` | `evaluate.py` | 真实抽头（幅度/相位）、SNR、延迟、种子 |
-| `out/channel_estimate.json` | `restore.py` | 研究员、`evaluate.py` | 定时、信道估计、均衡器参数 |
-| `out/evaluate.json` | `evaluate.py` | 研究员 | 三层指标、弹窗清单 |
+| `out/probe_for_transform.json` | `probe_compare.py` | `transform.py` (read only) | probe design decision: `kind`, `n`, `u`, PSLR |
+| `out/probe.json` | `transform.py` | `restore.py`, `evaluate.py` | probe + frame: `n_bytes`, `n_data_symbols`, `source_name` |
+| `out/channel_truth.json` | `channel.py` | `evaluate.py` | true taps (amplitude/phase), SNR, delay, seed |
+| `out/channel_estimate.json` | `restore.py` | researcher, `evaluate.py` | timing, channel estimate, equalizer parameters |
+| `out/evaluate.json` | `evaluate.py` | researcher | three-level metrics, list of windows |
 
-> **顺序约束**：`probe_compare.py` 写入的是全新字典，会覆盖帧参数，故必须 `probe_compare → transform`。若重跑了探针选型，`transform` 也要重跑。
+> **No ordering constraint**: the probe design decision and the per-transmission protocol parameters live in two separate files, so re-running `probe_compare.py` never clobbers frame parameters. `transform.py` must still be re-run for a new probe choice to take effect.
 > 
 
 ---
 
-## 3. 信号模型
+## 3. Signal Model
 
-### 3.1 记号
+### 3.1 Notation
 
-| 符号 | 含义 |
+| Symbol | Meaning |
 | --- | --- |
-| $N_p$ | 训练序列长度，取 127 |
-| $L$ | 信道抽头数（时延扩展，单位：符号） |
-| $M$ | 均衡器阶数，取 16 |
-| $N_d$ | 数据符号数 |
-| $s[m]$ | 第 $m$ 个 QPSK 数据符号 |
-| $p[k]$ | 第 $k$ 个训练符号 |
-| $h[l]$ | 信道第 $l$ 个抽头（复） |
-| $n[k]$ | 复高斯噪声 |
-| $r[k]$ | 接收符号 |
-| $c[m]$ | 训练序列与接收信号的互相关 |
-| $\hat\tau$ | 帧起点估计值 |
-| $d$ | 均衡器固有延迟 |
-| $\mathbf{w}$ | 均衡器权向量，长度 $M$ |
-| $\mathbf{x}_n$ | 第 $n$ 个时刻的输入向量 $[r[n],\dots,r[n-M+1]]^{T}$ |
+| $N_p$ | Training sequence length, taken as 127 |
+| $L$ | Number of channel taps (delay spread, in symbols) |
+| $M$ | Equalizer order, taken as 16 |
+| $N_d$ | Number of data symbols |
+| $s[m]$ | The $m$-th QPSK data symbol |
+| $p[k]$ | The $k$-th training symbol |
+| $h[l]$ | The $l$-th channel tap (complex) |
+| $n[k]$ | Complex Gaussian noise |
+| $r[k]$ | Received symbol |
+| $c[m]$ | Cross-correlation between the training sequence and the received signal |
+| $\hat\tau$ | Estimated frame start |
+| $d$ | Inherent equalizer delay |
+| $\mathbf{w}$ | Equalizer weight vector, length $M$ |
+| $\mathbf{x}_n$ | Input vector at time $n$, $[r[n],\dots,r[n-M+1]]^{T}$ |
 
-### 3.2 发端
+### 3.2 Transmitter
 
-帧由训练段与数据段拼接：
+The frame is the concatenation of a training segment and a data segment:
 
 $$
 x[k]=
@@ -195,24 +194,24 @@ s[k-N_p], & N_p \le k < N_p + N_d
 \end{cases}
 $$
 
-QPSK 映射把每两个比特映为一个复符号：
+QPSK mapping turns every two bits into one complex symbol:
 
 $$
 s[m]=\frac{1}{\sqrt2}\Big[(2b_{2m}-1)+j\,(2b_{2m+1}-1)\Big],
 \qquad b_i\in\{0,1\}
 $$
 
-归一化因子 $1/\sqrt2$ 使符号模值为 1：
+The normalization factor $1/\sqrt2$ makes the symbol magnitude 1:
 
 $$
 \big|p[k]\big|=\big|s[m]\big|=1
 $$
 
-若数据符号幅度为 $\sqrt2$（未归一化的 QPSK），则用训练段求得的均衡器作用到数据段时会引入固定的 $1/\sqrt2$ 增益偏差，判决随之出错。
+If the data symbols had amplitude $\sqrt2$ (unnormalized QPSK), the equalizer derived from the training segment would introduce a fixed $1/\sqrt2$ gain error when applied to the data segment, and the decisions would go wrong accordingly.
 
-### 3.3 信道
+### 3.3 Channel
 
-多径为抽头延迟线，噪声为加性复高斯：
+The multipath is a tapped delay line and the noise is additive complex Gaussian:
 
 $$
 y[k]=\sum_{l=0}^{L-1} h[l]\,x[k-l],
@@ -220,13 +219,13 @@ y[k]=\sum_{l=0}^{L-1} h[l]\,x[k-l],
 r[k]=y[k]+n[k]
 $$
 
-实际送入接收端的是在帧前补齐零符号后的数组：
+What is actually fed to the receiver is the array after zero symbols have been prepended to the frame:
 
 $$
 r_{\text{arr}}=\big[\underbrace{0,\dots,0}_{\text{delay}=37},\; r[0],r[1],\dots\big]
 $$
 
-### 3.4 收端
+### 3.4 Receiver
 
 $$
 \hat\tau=\arg\max_{m}\left|\sum_{t=0}^{N_p-1}p^{\ast}[t]\,r[m+t]\right|
@@ -246,11 +245,11 @@ $$
 \hat y[n]=\sum_{k=0}^{M-1} w^{\ast}[k]\,r[n-k]
 $$
 
-各步的推导见 §5。
+The derivation of each step is given in §5.
 
-### 3.5 指标定义
+### 3.5 Metric Definitions
 
-**峰值旁瓣比Peak Sidelobe Ratio**（非周期自相关，评价训练序列的定时锐度）：
+**Peak sidelobe ratio** (aperiodic autocorrelation; measures the timing sharpness of the training sequence):
 
 $$
 R[m]=\sum_{k=0}^{N-1-m}p^{\ast}[k]\,p[k+m]
@@ -260,28 +259,28 @@ $$
 \mathrm{PSLR}=20\log_{10}\frac{\displaystyle\max_{m\neq 0}\big|R[m]\big|}{\big|R[0]\big|}\ \ \text{[dB]}
 $$
 
-**峰/次峰比**（评价本次定时的可靠性）：
+**Peak-to-second-peak ratio** (measures the reliability of the current timing estimate):
 
 $$
 \mathrm{PeakRatio}=20\log_{10}\frac{\big|c[\hat\tau]\big|}{\displaystyle\max_{m\neq\hat\tau}\big|c[m]\big|}\ \ \text{[dB]}
 $$
 
-**信干噪比Signal-to-Interference-Plus-Noise Ratio**（均衡器延迟的选择准则，详见 §5.4）：
+**Signal-to-interference-plus-noise ratio** (the criterion for choosing the equalizer delay; see §5.4):
 
 $$
 \mathrm{SINR}=10\log_{10}\frac{\big|g[d]\big|^{2}}{\displaystyle\sum_{j\neq d}\big|g[j]\big|^{2}+\sigma^{2}\|\mathbf{w}\|^{2}},
 \qquad g=h\ast\mathbf{w}^{\ast}
 $$
 
-**误比特率Bit Error Ratio**：
+**Bit error ratio**:
 
 $$
 \mathrm{BER}=\frac{N_{\text{err}}}{N_{\text{total}}}
 $$
 
-其中 $N_{\text{err}}$ 为判错的比特数，$N_{\text{total}}$ 为参与比较的总比特数。
+where $N_{\text{err}}$ is the number of erroneously decided bits and $N_{\text{total}}$ is the total number of bits compared.
 
-**归一化均方误差Normalized Mean Square Error与重建信噪比Raconstruction Signal-to-Noise Ratio**（音频载荷的波形保真度）：
+**Normalized mean square error and reconstruction signal-to-noise ratio** (waveform fidelity of the audio payload):
 
 $$
 \mathrm{NMSE}=\frac{\displaystyle\sum_{n}\big|y[n]-x[n]\big|^{2}}{\displaystyle\sum_{n}\big|x[n]\big|^{2}},
@@ -291,89 +290,89 @@ $$
 
 ---
 
-## 4. 协议规范
+## 4. Protocol Specification
 
-### 4.1 帧格式
+### 4.1 Frame Format
 
+```mermaid
+flowchart LR
+    P["Training sequence p[0 … Np−1]<br/>Zadoff-Chu, u = 1<br/>Np = 127 symbols"]
+    D["Data symbols s[0 … Nd−1]<br/>QPSK<br/>2 bit / symbol"]
+    P --- D
 ```
-┌──────────────────────┬────────────────────────────────────┐
-│  training p[0..Np-1] │  data symbols                      │
-│  ZC, u = 1, Np = 127 │  2 bit / symbol                    │
-└──────────────────────┴────────────────────────────────────┘
-```
 
-不设长度字段。因为 $8\,\text{bit}=1\,\text{byte}$，比特数恒为 8 的倍数（必为偶数），QPSK 天然配对，接收端由
+There is no length field. Because $8\,\text{bit}=1\,\text{byte}$, the bit count is always a multiple of 8 (hence even) and QPSK pairs bits naturally; the receiver can infer the original length from
 
 $$
 N_{\text{bytes}}=\frac{N_{\text{symbols}}\times 2}{8}
 $$
 
-即可推知原始长度。负载信息由协议参数文件携带。
+Payload information is carried by the protocol parameter file.
 
-### 4.2 调制
+### 4.2 Modulation
 
-**Quadrature Phase Shift Keying**， Gray 映射，四星座点位于 $(\pm 1\pm 1j)/\sqrt2$：
+**Quadrature Phase Shift Keying** with Gray mapping; the four constellation points lie at $(\pm 1\pm 1j)/\sqrt2$:
 
-| $b_0$（I） | $b_1$（Q） | 符号 |
+| $b_0$ (I) | $b_1$ (Q) | Symbol |
 | --- | --- | --- |
 | 0 | 0 | $(-1-1j)/\sqrt2$ |
 | 0 | 1 | $(-1+1j)/\sqrt2$ |
 | 1 | 0 | $(+1-1j)/\sqrt2$ |
 | 1 | 1 | $(+1+1j)/\sqrt2$ |
 
-判决即象限判断：
+The decision is simply a quadrant test:
 
 $$
 b_0=\mathbf{1}\big[\Re\,\hat y>0\big],\qquad
 b_1=\mathbf{1}\big[\Im\,\hat y>0\big]
 $$
 
-映射与反映射必须严格互逆，因此两者实现于同一模块（`transform.py`），接收端直接导入。
+Mapping and demapping must be exact inverses, so both are implemented in the same module (`transform.py`) and the receiver imports them directly.
 
-> 存储代价：符号以 `complex128` 存储（16 字节/符号），每字节对应 4 个符号，故 `.npy` 约为源文件的 $16\times 4=64$ 倍。
+> Storage cost: symbols are stored as `complex128` (16 bytes per symbol), and each byte maps to 4 symbols, so the `.npy` file is about $16\times 4=64$ times the source file.
 > 
 
-### 4.3 训练序列的选型
+### 4.3 Selecting the Training Sequence
 
-长度取 $N_p=127$ 的依据是**控制变量**：它同时满足三类候选的长度约束——
+The basis for the length $N_p=127$ is **controlling the variables**: it simultaneously satisfies the length constraints of all three candidate families —
 
-- m 序列要求 $N=2^{m}-1$；
-- Legendre 序列要求 $N$ 为奇素数；
-- Zadoff-Chu 要求 $N$ 为奇数。
+- m-sequences require $N=2^{m}-1$;
+- Legendre sequences require $N$ to be an odd prime;
+- Zadoff-Chu requires $N$ to be odd.
 
-`prime_and_m.py` 在 $[100,1000]$ 内搜索，发现 127 是唯一同时满足三者之数，于是所有候选可在同一长度下直接比较。
+`prime_and_m.py` searches $[100,1000]$ and finds that 127 is the only number satisfying all three at once, so every candidate can be compared directly at the same length.
 
-**选型方法**：对每一族在其**完整设计空间**内搜索最优配置，再在同一指标 $\mathrm{PSLR}$ 下横向比较。七种序列的定义如下（$k=0,1,\dots,N-1$）：
+**Selection method**: for each family, search its **full design space** for the best configuration, then compare across families under the same metric $\mathrm{PSLR}$. The seven sequences are defined as follows ($k=0,1,\dots,N-1$):
 
-| 序列 | 定义（$k=0,1,\dots,N-1$） | 长度约束 |
+| Sequence | Definition ($k=0,1,\dots,N-1$) | Length constraint |
 |---|---|---|
-| 全 1 | $p[k]=1$ | 任意 $N$ |
-| 单脉冲 | $p[k]=\delta[k]$ | 任意 $N$ |
-| 随机 $\pm1$ | $p[k]\in\{-1,+1\}$，等概率 | 任意 $N$ |
-| m 序列 | $s[n]=s[n-m]\oplus s[n-1]$，$p[k]=1-2s[k]$ | $N=2^{m}-1$ |
-| 线性扫频 | $p[k]=\exp\left(j\pi k^{2}/N\right)$ | 任意 $N$ |
-| Legendre | $p[k]=\left(\frac{k}{N}\right)$ | $N$ 为奇素数 |
-| Zadoff-Chu | $p[k]=\exp\left(-j\pi u\,k(k+1)/N\right)$ | $N$ 为奇数，$\gcd(u,N)=1$ |
+| All ones | $p[k]=1$ | any $N$ |
+| Single impulse | $p[k]=\delta[k]$ | any $N$ |
+| Random $\pm1$ | $p[k]\in\{-1,+1\}$, equiprobable | any $N$ |
+| m-sequence | $s[n]=s[n-m]\oplus s[n-1]$, $p[k]=1-2s[k]$ | $N=2^{m}-1$ |
+| Linear chirp | $p[k]=\exp\left(j\pi k^{2}/N\right)$ | any $N$ |
+| Legendre | $p[k]=\left(\frac{k}{N}\right)$ | $N$ an odd prime |
+| Zadoff-Chu | $p[k]=\exp\left(-j\pi u\,k(k+1)/N\right)$ | $N$ odd, $\gcd(u,N)=1$ |
 
-比较结果：
+Comparison results:
 
-| 序列 | 搜索空间 | 最优 PSLR | 说明 |
+| Sequence | Search space | Best PSLR | Remark |
 | --- | --- | --- | --- |
-| 单脉冲 | 1 | $-\infty$ | 旁瓣完美，但主峰仅 1，处理增益 0 dB，排除 |
-| **Zadoff-Chu ($u=1$)** | 126 个根指数 | **−27.37 dB** | 选用 |
-| 线性扫频 chirp | 1 | −27.37 dB | 与 ZC 等价（见下） |
-| m 序列 | 2286 个（18 多项式 × 127 初态） | −24.01 dB | 分布 −17.99 ~ −24.01，$\sigma=0.85$ dB |
-| 随机 $\pm1$ | 5000 个种子 | −19.80 dB | 分布 −7.59 ~ −19.80，$\sigma=1.51$ dB |
-| Legendre | 1 | −16.50 dB | 旁瓣偏高 |
-| 全 1 | 1 | −0.07 dB | 任何错位均可对齐，无法分辨 |
+| Single impulse | 1 | $-\infty$ | Perfect sidelobes, but the main peak is only 1, i.e. 0 dB processing gain; excluded |
+| **Zadoff-Chu ($u=1$)** | 126 root indices | **−27.37 dB** | selected |
+| Linear chirp | 1 | −27.37 dB | equivalent to ZC (see below) |
+| m-sequence | 2286 (18 polynomials × 127 initial states) | −24.01 dB | distribution −17.99 to −24.01, $\sigma=0.85$ dB |
+| Random $\pm1$ | 5000 seeds | −19.80 dB | distribution −7.59 to −19.80, $\sigma=1.51$ dB |
+| Legendre | 1 | −16.50 dB | sidelobes too high |
+| All ones | 1 | −0.07 dB | any shift still aligns; indistinguishable |
 
-**ZC 与 chirp 的等价性**。二者满足
+**Equivalence of ZC and chirp.** The two satisfy
 
 $$
 p_{zc}[k]=p^{\ast}_{chirp}[k]\cdot e^{-j\pi k/N}
 $$
 
-即仅相差一个共轭与一个线性相位。考察这两个操作对自相关模值的影响：
+i.e. they differ by a conjugation and a linear phase. Consider how these two operations affect the autocorrelation magnitude:
 
 $$
 R_{p^{\ast}}[m]=\sum_k p[k]\,p^{\ast}[k+m]=\overline{R_{p}[m]}
@@ -389,25 +388,25 @@ R_{p\,e^{j\omega k}}[m]
 \big|R_{p\,e^{j\omega k}}[m]\big|=\big|R_{p}[m]\big|
 $$
 
-两者均不改变模值，故非周期自相关逐点相同、$\mathrm{PSLR}$ 必然相等。本实验中二者可互换。
+Neither operation changes the magnitude, so the aperiodic autocorrelations agree pointwise and the $\mathrm{PSLR}$ values must be equal. The two are interchangeable in this experiment.
 
-**关于“族内最优”的口径**。三族均取其设计空间内的最优配置，标准一致。需注意该口径对自由参数多的族有利——但随机序列即使在 20000 个种子中搜索也未突破 −20 dB，与 ZC 相差 7 dB 以上，属结构性差距而非搜索不足。
+**On the "best within a family" convention.** All three families take the best configuration within their design space, under a consistent standard. Note that this convention favors families with many free parameters — yet even searching 20000 seeds, random sequences do not break −20 dB, more than 7 dB away from ZC; that is a structural gap, not insufficient search.
 
-### 4.4 为什么首径必须最强
+### 4.4 Why the First Path Must Be the Strongest
 
-抽头生成时令 $h_0=1$ 且后续每条径取上一条的 $0.3\sim0.8$ 倍。若允许后径强于首径，则
+When generating taps, $h_0=1$ is imposed and each later path is set to $0.3\sim0.8$ times the previous one. If a later path were allowed to be stronger than the first, the main peak of
 
 $$
 c[m]\approx\sum_l h[l]\,N_p\,\delta[m-l]
 $$
 
-的主峰可能出现在 $l\neq 0$ 处，$\hat\tau$ 将偏移数个符号，整帧解错。这是模型设定的约束，而非算法缺陷。
+could appear at $l\neq 0$, $\hat\tau$ would shift by several symbols, and the whole frame would be decoded incorrectly. This is a constraint imposed by the model, not a defect of the algorithm.
 
 ---
 
-## 5. 接收机算法
+## 5. Receiver Algorithms
 
-### 5.1 定时
+### 5.1 Timing
 
 $$
 c[m]=\sum_{t=0}^{N_p-1}p^{\ast}[t]\,r[m+t],
@@ -415,23 +414,23 @@ c[m]=\sum_{t=0}^{N_p-1}p^{\ast}[t]\,r[m+t],
 \hat\tau=\arg\max_{m}\big|c[m]\big|
 $$
 
-$c$ 的峰值位置即训练序列的起始样点。可靠性以峰/次峰比衡量（见 §3.5）：
+The peak position of $c$ is the starting sample of the training sequence. Reliability is measured by the peak-to-second-peak ratio (see §3.5):
 
-| Peak/Second | 含义 |
+| Peak/Second | Meaning |
 | --- | --- |
-| $>20$ dB | 峰极尖锐，定时几乎不会错 |
-| $10\sim20$ dB | 峰明显，基本可靠 |
-| $<10$ dB | 峰不突出，可能定错位 |
+| $>20$ dB | Peak extremely sharp; timing is almost never wrong |
+| $10\sim20$ dB | Peak clear; generally reliable |
+| $<10$ dB | Peak not prominent; timing may land in the wrong place |
 
-### 5.2 信道估计
+### 5.2 Channel Estimation
 
-**推导**。接收信号为训练序列经信道的响应加噪声：
+**Derivation**. The received signal is the training sequence passed through the channel, plus noise:
 
 $$
 r[k]=\sum_{l=0}^{L-1}h[l]\,p[k-l]+n[k]
 $$
 
-代入互相关定义：
+Substituting into the definition of the cross-correlation:
 
 $$
 \begin{aligned}
@@ -442,25 +441,25 @@ c[m]
 \end{aligned}
 $$
 
-即
+that is,
 
 $$
 c[m]=\sum_{l=0}^{L-1}h[l]\,R_p(m-l)+w[m]
 $$
 
-其中 $R_p(d)$ 为训练序列的自相关。理想训练序列满足
+where $R_p(d)$ is the autocorrelation of the training sequence. An ideal training sequence satisfies
 
 $$
 R_p(d)=N_p\,\delta[d]
 $$
 
-代入得
+Substituting gives
 
 $$
 c[m]\approx N_p\,h[m]+w[m]
 $$
 
-在信噪比较大时可略去噪声项，计入帧起点 $\hat\tau$：
+At high SNR the noise term can be dropped; including the frame start $\hat\tau$:
 
 $$
 c[m]\approx N_p\,h[m-\hat\tau]
@@ -468,13 +467,13 @@ c[m]\approx N_p\,h[m-\hat\tau]
 \hat h[l]=\frac{c[\hat\tau+l]}{N_p},\quad l=0,1,\dots,L-1
 $$
 
-**一次互相关同时给出定时与信道**，这是训练序列机制的核心优势。
+**A single cross-correlation yields both timing and channel**; this is the core advantage of the training-sequence mechanism.
 
-### 5.3 均衡器
+### 5.3 Equalizer
 
-#### 5.3.1 Wiener 解（默认）
+#### 5.3.1 Wiener Solution (Default)
 
-令 $\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$，均衡器输出与误差为
+Let $\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$; the equalizer output and the error are
 
 $$
 y[n]=\mathbf{w}^{H}\mathbf{x}_n=\sum_{k=0}^{M-1}w^{\ast}[k]\,r[n-k],
@@ -482,13 +481,13 @@ y[n]=\mathbf{w}^{H}\mathbf{x}_n=\sum_{k=0}^{M-1}w^{\ast}[k]\,r[n-k],
 e[n]=p[n-d]-y[n]
 $$
 
-目标是最小化均方误差：
+The objective is to minimize the mean square error:
 
 $$
 \mathbf{w}_{\text{opt}}=\arg\min_{\mathbf{w}}\ \mathbb{E}\Big[\big|p[n-d]-\mathbf{w}^{H}\mathbf{x}_n\big|^{2}\Big]
 $$
 
-对 $\mathbf{w}^{\ast}$ 求导并令其为零，得 Wiener–Hopf 正规方程
+Differentiating with respect to $\mathbf{w}^{\ast}$ and setting the result to zero yields the Wiener–Hopf normal equations
 
 $$
 \mathbf{R}\,\mathbf{w}=\mathbf{p},
@@ -497,7 +496,7 @@ $$
 \mathbf{p}=\mathbb{E}\big[\mathbf{x}_n\,d^{\ast}[n]\big]
 $$
 
-**实现方式**。设 $\mathbf{u}=\mathbf{w}^{\ast}$，则 $y[n]=\mathbf{x}_n^{T}\mathbf{u}$，问题等价于线性最小二乘
+**Implementation**. Let $\mathbf{u}=\mathbf{w}^{\ast}$; then $y[n]=\mathbf{x}_n^{T}\mathbf{u}$, and the problem is equivalent to linear least squares
 
 $$
 \min_{\mathbf{u}}\ \big\|\mathbf{X}\mathbf{u}-\mathbf{d}\big\|^{2},
@@ -507,11 +506,11 @@ $$
 \hat{\mathbf{w}}=\hat{\mathbf{u}}^{\ast}
 $$
 
-其中 $\mathbf{X}$ 的第 $n$ 行为 $\mathbf{x}_n^{T}$，$\mathbf{d}$ 的第 $n$ 项为 $p[n-d]$。
+where the $n$-th row of $\mathbf{X}$ is $\mathbf{x}_n^{T}$ and the $n$-th entry of $\mathbf{d}$ is $p[n-d]$.
 
-实现上直接调用 `numpy.linalg.lstsq` 而不显式构造 $\mathbf{R}$：$\mathbf{R}$ 的元素究竟对应 $\mathbb{E}[x_ix_j^{\ast}]$ 还是 $\mathbb{E}[x_i^{\ast}x_j]$ 极易写反，交给最小二乘求解器可规避这一类错误。
+In practice `numpy.linalg.lstsq` is called directly instead of constructing $\mathbf{R}$ explicitly: whether an entry of $\mathbf{R}$ corresponds to $\mathbb{E}[x_ix_j^{\ast}]$ or to $\mathbb{E}[x_i^{\ast}x_j]$ is extremely easy to get backwards, and delegating to a least-squares solver avoids this class of error.
 
-**Tikhonov 正则化**（`reg`，默认 $10^{-3}$）。信道存在深零点、训练序列过短或噪声较强时 $\mathbf{X}^{T}\mathbf{X}$ 接近奇异，权重会爆炸。构造增广问题：
+**Tikhonov regularization** (`reg`, default $10^{-3}$). When the channel has deep nulls, the training sequence is too short, or the noise is strong, $\mathbf{X}^{T}\mathbf{X}$ approaches singularity and the weights blow up. Construct the augmented problem:
 
 $$
 \Big\|\mathbf{A}\mathbf{u}-\mathbf{b}\Big\|^{2}
@@ -522,26 +521,26 @@ $$
 =\big\|\mathbf{X}\mathbf{u}-\mathbf{d}\big\|^{2}+\lambda\|\mathbf{u}\|^{2}
 $$
 
-其解即
+whose solution is
 
 $$
 \hat{\mathbf{u}}=\arg\min_{\mathbf{u}}\ \big\|\mathbf{X}\mathbf{u}-\mathbf{d}\big\|^{2}+\lambda\|\mathbf{u}\|^{2}
 $$
 
-#### 5.3.2 LMS（可选）
+#### 5.3.2 LMS (Optional)
 
-- 输入向量：$\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$
-- 滤波器输出：$y[n]=\mathbf{w}^{H}\mathbf{x}_n$
-- 瞬时误差：$e[n]=p[n-d]-y[n]$
-- 权重更新：$\mathbf{w}\leftarrow\mathbf{w}+\mu\,e^{\ast}[n]\,\mathbf{x}_n$
+- Input vector: $\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$
+- Filter output: $y[n]=\mathbf{w}^{H}\mathbf{x}_n$
+- Instantaneous error: $e[n]=p[n-d]-y[n]$
+- Weight update: $\mathbf{w}\leftarrow\mathbf{w}+\mu\,e^{\ast}[n]\,\mathbf{x}_n$
 
-$\mu$ 为步长。以训练序列为期望响应逐符号迭代。默认求解器为 Wiener；LMS 作为对照保留。
+$\mu$ is the step size. The filter iterates symbol by symbol with the training sequence as the desired response. The default solver is Wiener; LMS is retained for comparison.
 
-### 5.4 延迟选择
+### 5.4 Delay Selection
 
-多径信道可能非最小相位，因果滤波器无法零延迟求逆，必须允许 $y[n]\approx p[n-d]$；但 $d$ 过大会引入更多噪声。`search_delay()` 遍历所有候选延迟，以信干噪比择优。
+A multipath channel may be non-minimum-phase, and a causal filter cannot invert it with zero delay, so $y[n]\approx p[n-d]$ must be allowed; but too large a $d$ introduces more noise. `search_delay()` traverses all candidate delays and selects by signal-to-interference-plus-noise ratio.
 
-**合成响应与信干噪比**。把估计信道与均衡器卷积，得到从数据符号到均衡器输出的等效响应：
+**Composite response and SINR.** Convolving the estimated channel with the equalizer gives the equivalent response from data symbols to the equalizer output:
 
 $$
 g=h\ast\mathbf{w}^{\ast},
@@ -549,27 +548,27 @@ g=h\ast\mathbf{w}^{\ast},
 g[j]=\sum_{l}h[l]\,w^{\ast}[j-l]
 $$
 
-理想情况下 $g$ 为冲激；实际存在残余码间干扰。令 $d$ 为目标抽头，则
+Ideally $g$ is an impulse; in practice residual intersymbol interference remains. Let $d$ be the target tap; then
 
 $$
 \mathrm{SINR}=10\log_{10}\frac{\big|g[d]\big|^{2}}{\displaystyle\sum_{j\neq d}\big|g[j]\big|^{2}+\sigma^{2}\|\mathbf{w}\|^{2}}
 $$
 
-分母第一项为残余 ISI，第二项为均衡器对噪声的放大。返回的是 $g$ 的**实际峰位**而非候选延迟本身——多径会使均衡后的最佳采样点偏移：
+The first term of the denominator is residual ISI and the second is the equalizer's amplification of noise. What is returned is the **actual peak position** of $g$, not the candidate delay itself — multipath shifts the best sampling point after equalization:
 
 $$
 d_{\text{ret}}=\arg\max_{j}\big|g[j]\big|
 $$
 
-**为什么不以训练 MSE 为准**。$N_p=127$、$M=16$ 时，训练误差主要由“拟合到这一次训练序列实现”决定。8 径、35 dB 下的实测结果：
+**Why not use the training MSE as the criterion.** With $N_p=127$ and $M=16$, the training error is dominated by "fitting this one realization of the training sequence". Measured results with 8 paths at 35 dB:
 
-| delay | 训练 MSE | BER |
+| delay | Training MSE | BER |
 | --- | --- | --- |
 | 11 | 0.0353 | $\mathbf{0}$ |
 | 12 | 0.0307 | $2.6\times10^{-7}$ |
-| 13 | $\mathbf{0.0302}$（最低） | $4.2\times10^{-3}$ |
+| 13 | $\mathbf{0.0302}$ (lowest) | $4.2\times10^{-3}$ |
 
-训练 MSE 仅差约 15%，BER 却相差四个数量级。此时
+The training MSE differs by only about 15%, yet the BER differs by four orders of magnitude. Here
 
 $$
 \arg\min_{d}\ \mathrm{MSE}_{\text{train}}(d)=13,
@@ -577,15 +576,15 @@ $$
 \arg\min_{d}\ \mathrm{BER}(d)=11
 $$
 
-若以训练 MSE 为准，会得到“信噪比越高、误码反而越多”的非单调结果。$\mathrm{SINR}$ 同时惩罚残余 ISI 与噪声放大，与 BER 走向一致。
+If the training MSE were the criterion, the result would be non-monotonic — "the higher the SNR, the more errors". $\mathrm{SINR}$ penalizes residual ISI and noise amplification together, and moves in the same direction as the BER.
 
-### 5.5 判决与还原
+### 5.5 Decision and Recovery
 
 $$
 \hat s[n]=\mathrm{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\mathrm{sgn}\!\big(\Im\,\hat y[n]\big)
 $$
 
-按 §4.2 的反映射取回比特：
+Bits are recovered by the inverse mapping of §4.2:
 
 $$
 \hat b_{2m}=\mathbf{1}\big[\Re\,\hat s[m]>0\big],
@@ -593,13 +592,13 @@ $$
 \hat b_{2m+1}=\mathbf{1}\big[\Im\,\hat s[m]>0\big]
 $$
 
-`np.packbits` 转字节，按协议参数截断至原始长度 $N_{\text{bytes}}$ 后写出。
+`np.packbits` converts to bytes; the result is truncated to the original length $N_{\text{bytes}}$ according to the protocol parameters and written out.
 
 ---
 
-## 6. 信道与噪声模型
+## 6. Channel and Noise Models
 
-### 6.1 抽头延迟线
+### 6.1 Tapped Delay Line
 
 $$
 h_0=1,\quad
@@ -609,15 +608,15 @@ u_k\sim\mathcal{U}(0.3,\,0.8),\quad
 \varphi_i\sim\mathcal{U}(0,\,2\pi)
 $$
 
-| 设定 | 理由 |
+| Setting | Rationale |
 | --- | --- |
-| $h_0=1$ | 提供参考电平；避免整条信号被随机数整体缩放 |
-| 逐径递减 | 后到的是反射，能量更小；并保证首径最强（见 §4.4） |
-| 相位均匀随机 | 避免多径碰巧同相叠加或相互抵消这两种退化情形 |
+| $h_0=1$ | Provides a reference level; prevents the entire signal from being scaled by a random factor |
+| Per-path decay | Later arrivals are reflections with less energy; also guarantees that the first path is the strongest (see §4.4) |
+| Uniformly random phase | Avoids the two degenerate cases in which multipath adds in phase or cancels out |
 
-默认 $L=3$。`--paths 8` 可产生明显 ISI 的信道，用于演示均衡的必要性。
+The default is $L=3$. `--paths 8` produces a channel with pronounced ISI, useful for demonstrating why equalization is needed.
 
-### 6.2 噪声标定
+### 6.2 Noise Calibration
 
 $$
 P_{\text{sig}}=\mathbb{E}\big[|y|^{2}\big],
@@ -627,7 +626,7 @@ P_{\text{sig}}=\mathbb{E}\big[|y|^{2}\big],
 \sigma=\sqrt{P_{\text{sig}}\cdot10^{-\mathrm{SNR}_{\text{dB}}/10}}
 $$
 
-复噪声按
+The complex noise is constructed as
 
 $$
 n=\frac{\sigma}{\sqrt2}\big(n_{\text{re}}+j\,n_{\text{im}}\big),
@@ -635,7 +634,7 @@ n=\frac{\sigma}{\sqrt2}\big(n_{\text{re}}+j\,n_{\text{im}}\big),
 n_{\text{re}},n_{\text{im}}\sim\mathcal{N}(0,1)
 $$
 
-构造，于是
+so that
 
 $$
 \mathbb{E}\big[|n|^{2}\big]
@@ -643,9 +642,9 @@ $$
 =\frac{\sigma^{2}}{2}\cdot 2=\sigma^{2}
 $$
 
-与 $\mathrm{SNR}_{\text{dB}}$ 的定义自洽。
+which is self-consistent with the definition of $\mathrm{SNR}_{\text{dB}}$.
 
-**漏乘 $\sqrt2$ 会使实测信噪比偏高 3 dB**。因此 `add_awgn()` 会回算实测 SNR：
+**Omitting the $\sqrt2$ factor makes the measured SNR 3 dB too high**. `add_awgn()` therefore recomputes the measured SNR:
 
 $$
 \mathrm{SNR}_{\text{meas}}=10\log_{10}\frac{P_{\text{sig}}}{\hat\sigma^{2}},
@@ -653,39 +652,39 @@ $$
 \big|\mathrm{SNR}_{\text{meas}}-\mathrm{SNR}_{\text{dB}}\big|<0.1\ \text{dB}
 $$
 
-偏离即警告——这一自检是后续所有 BER 结论可信的前提。
+Any deviation triggers a warning — this self-check is the precondition for the credibility of every BER conclusion that follows.
 
-### 6.3 判决余量：两类多径为何表现迥异
+### 6.3 Decision Margin: Why the Two Kinds of Multipath Behave So Differently
 
-设第 $n$ 个接收符号为
+Let the $n$-th received symbol be
 
 $$
 r_n=\underbrace{h_0 s_n}_{\text{signal}}+\underbrace{\sum_{l\ge1}h_l s_{n-l}}_{I_n\text{ (ISI)}}+\underbrace{n_n}_{\text{noise}},
 \qquad h_0=1
 $$
 
-考察实部。QPSK 符号满足 $\Re\{s_n\}=\pm 1/\sqrt2$，故判错的条件是干扰与噪声之和把该分量推过零点：
+Consider the real part. QPSK symbols satisfy $\Re\{s_n\}=\pm 1/\sqrt2$, so an error occurs when the sum of interference and noise pushes that component across zero:
 
 $$
 \Big|I_n+\Re\{n_n\}\Big|>\frac{1}{\sqrt2}
 $$
 
-且干扰的方向必须与信号相反。
+and the interference must also be directed opposite to the signal.
 
-定义**判决余量**
+Define the **decision margin**
 
 $$
 \mu=\frac{1}{\sqrt2}-\max_{\text{realizable}}\big|I_n\big|
 $$
 
-$I_n$ 不是连续随机量，而是由 $s_{n-l}\in\{\pm1\pm1j\}/\sqrt2$ 的有限组合构成的**离散点阵**。于是：
+$I_n$ is not a continuous random variable but a **discrete lattice** formed from finite combinations of $s_{n-l}\in\{\pm1\pm1j\}/\sqrt2$. Hence:
 
-| 情形 | $\mu$ | 主导因素 | BER 与 SNR 的关系 |
+| Case | $\mu$ | Dominant factor | BER vs. SNR |
 | --- | --- | --- | --- |
-| 3 径（$L=3$） | $\mu>0$（实测约 $0.26$） | 噪声 | 无噪声时**恒为 0**；SNR 下降后才逐渐上升 |
-| 8 径（$L=8$） | $\mu<0$ | 干扰 | 无论 SNR 多高都**触底**，约 $10^{-1}$ |
+| 3 paths ($L=3$) | $\mu>0$ (measured about $0.26$) | noise | exactly **0** with no noise; rises gradually only as SNR falls |
+| 8 paths ($L=8$) | $\mu<0$ | interference | **floors** at about $10^{-1}$ no matter how high the SNR |
 
-以实测信道 $h=\{1,\;0.62e^{j99^\circ},\;0.17e^{j9^\circ}\}$ 为例，遍历 16 种符号组合可得最坏情况
+For the measured channel $h=\{1,\;0.62e^{j99^\circ},\;0.17e^{j9^\circ}\}$, enumerating the 16 symbol combinations gives the worst case
 
 $$
 I_n^{\max}\approx -0.445
@@ -693,229 +692,229 @@ I_n^{\max}\approx -0.445
 \mu\approx 0.707-0.445=0.262
 $$
 
-即无噪声时永不错判，只有噪声幅度接近 $0.262$ 时才开始越界。这解释了 §7.3 中“3 径在 40 dB 下即使不均衡也零误码”这一现象。
+i.e. with no noise it never errs; only when the noise amplitude approaches $0.262$ does it begin to cross the boundary. This explains the observation in §7.3 that "with 3 paths at 40 dB there are zero errors even without equalization".
 
-### 6.4 前置零符号
+### 6.4 Leading Zero Symbols
 
-帧前插入 $\text{delay}=37$ 个零符号。若不加，则
+$\text{delay}=37$ zero symbols are inserted before the frame. Without them,
 
 $$
 \hat\tau=\arg\max_m|c[m]|
 $$
 
-恒等于 0，无需搜索即得，定时环节无意义。
+would equal 0 identically, obtained with no search at all, making the timing stage meaningless.
 
-## 7. 扩展指南
+## 7. Extension Guide
 
-本节按 §1.3 的四类逐项说明。每条都给出：改哪个函数、必须保持什么接口、以及漏改会怎样。
+This section works through the four categories of §1.3 item by item. Each entry states which function to change, which interface must be preserved, and what happens if the change is missed.
 
-### 7.1 替换训练序列（协议类）
+### 7.1 Replacing the Training Sequence (Protocol)
 
-**改两处。**
+**Two places to change.**
 
-- `transform.py::seq_zc(n, u)` —— 发端生成；
-- `restore.py::main()` 中同一处调用（以及 `evaluate.py` 的可视化分支）—— 收端重建。
+- `transform.py::seq_zc(n, u)` — generation at the transmitter;
+- the same call in `restore.py::main()` (and the visualization branch of `evaluate.py`) — reconstruction at the receiver.
 
-**必须保持的接口**：返回长度为 `n`、模值为 1 的 `complex128` 数组；长度写入 `out/probe.json` 的 `n` 字段，根指数写 `u`（或泛化为 `kind` + 参数字典）。
+**Interface to preserve**: return a `complex128` array of length `n` with unit magnitude; the length is written to the `n` field of `out/probe_for_transform.json` and the root index to `u` (or generalized to `kind` plus a parameter dictionary).
 
-**漏改的后果**：两端生成不同序列，互相关没有峰，`τ̂` 落在噪底上，BER ≈ 0.5。这类错误不报异常、极难定位，因此**序列生成函数必须只有一份实现**，由收发两端导入。
+**Consequence of a missed change**: the two ends generate different sequences, the cross-correlation has no peak, `τ̂` lands on the noise floor, and the BER ≈ 0.5. Such errors raise no exception and are extremely hard to locate, so **the sequence generation function must have exactly one implementation**, imported by both transmitter and receiver.
 
-**建议**：新增 `probes.py`，实现 `make(kind, n, **kw) -> ndarray`，把 ZC / m 序列 / chirp / Legendre / 随机统一到一个入口；`probe_compare.export_config` 写出的 `kind` 字段即用于此处分派。
+**Suggestion**: add a `probes.py` implementing `make(kind, n, **kw) -> ndarray` that unifies ZC / m-sequence / chirp / Legendre / random behind a single entry point; the `kind` field written by `probe_compare.export_config` is exactly what dispatches there.
 
-### 7.2 替换调制方式（协议类）
+### 7.2 Replacing the Modulation Scheme (Protocol)
 
-**改两处。**
+**Two places to change.**
 
-- `transform.py::bits_to_qpsk / qpsk_to_bits` —— 映射与反映射必须严格互逆，且保持在同一文件内；
-- `restore.py` 与 `evaluate.py` 通过导入使用，无需改调用点。
+- `transform.py::bits_to_qpsk / qpsk_to_bits` — mapping and demapping must be exact inverses and must stay in the same file;
+- `restore.py` and `evaluate.py` use them by import, so no call sites change.
 
-**必须保持的接口**：`bits_to_qpsk` 接受 `uint8` 的 0/1 数组，返回 `complex128` 符号；符号平均功率须与训练序列一致（训练序列恒模为 1）。若换 16QAM，应将星座点归一化到单位平均功率，否则数据段与训练段能量不一致，均衡器权值会出现固定增益偏差。
+**Interface to preserve**: `bits_to_qpsk` accepts a `uint8` array of 0/1 and returns `complex128` symbols; the average symbol power must match that of the training sequence (which is always unit magnitude). When switching to 16QAM, normalize the constellation to unit average power; otherwise the data segment and the training segment have different energies and the equalizer weights acquire a fixed gain error.
 
-**典型扩展**：16QAM、8PSK、π/4-QPSK，或加入差分编码以规避相位模糊。
+**Typical extensions**: 16QAM, 8PSK, π/4-QPSK, or differential encoding to sidestep phase ambiguity.
 
-### 7.3 替换信道模型（物理类）
+### 7.3 Replacing the Channel Model (Physical)
 
-**改三处，仅限 `channel.py`。**
+**Three places to change, all within `channel.py`.**
 
-1. `make_channel(n_paths, rng)` —— 返回新的抽头向量；
-2. `main()` 中的那一行 `np.convolve(tx, h)` —— 若信道无法表示为线性卷积（时变、含频偏、非线性），换成相应的作用函数；
-3. `main()` 末尾的 `truth` 字典 —— 保持 `Amplitude` / `Phase` 两个字段被写出，`evaluate.py` 的“真实 vs 估计”对比才可用。
+1. `make_channel(n_paths, rng)` — return the new tap vector;
+2. the line `np.convolve(tx, h)` in `main()` — if the channel cannot be expressed as a linear convolution (time-varying, frequency offset, nonlinear), replace it with the corresponding operator;
+3. the `truth` dictionary at the end of `main()` — keep the `Amplitude` / `Phase` fields being written, otherwise the "true vs. estimated" comparison in `evaluate.py` is unavailable.
 
-**必须保持的接口**：输出 `out/rx.npy` 为 `complex128` 一维数组，长度 ≥ `delay + Np + N_data`；帧前保留 `delay` 个零符号。
+**Interface to preserve**: `out/rx.npy` is written as a one-dimensional `complex128` array of length ≥ `delay + Np + N_data`, with `delay` zero symbols preserved before the frame.
 
-**典型扩展**：实测房间冲激响应、电话线桥接抽头模型、瑞利衰落 + 多普勒、水声信道的稀疏多径。
+**Typical extensions**: measured room impulse responses, bridged-tap telephone-line models, Rayleigh fading with Doppler, sparse multipath of underwater acoustic channels.
 
-### 7.4 替换噪声模型（物理类）
+### 7.4 Replacing the Noise Model (Physical)
 
-**改一处**：`channel.py::add_awgn(y, snr_db, rng)`。
+**One place to change**: `channel.py::add_awgn(y, snr_db, rng)`.
 
-**必须保持的接口**：返回四元组 `(y+noise, noise, sigma, measured_db)`。第四项 `measured_db` 用于自检——若实测信噪比与目标偏离超过 0.1 dB 即告警。这一自检是后续所有 BER 结论可信的前提，替换噪声模型时**不要删除**。
+**Interface to preserve**: return the 4-tuple `(y+noise, noise, sigma, measured_db)`. The fourth item, `measured_db`, drives the self-check: a warning is raised if the measured SNR deviates from the target by more than 0.1 dB. This self-check is the precondition for the credibility of every BER conclusion that follows; **do not delete it** when replacing the noise model.
 
-**典型扩展**：带限噪声（先滤波再加）、脉冲噪声、周期性窄带干扰、来自真实录音的环境噪声。
+**Typical extensions**: band-limited noise (filter first, then add), impulsive noise, periodic narrowband interference, ambient noise taken from real recordings.
 
-### 7.5 替换同步或信道估计算法（接收算法类）
+### 7.5 Replacing the Synchronization or Channel Estimation Algorithm (Receiver Algorithm)
 
-**改一处，仅限 `restore.py`。**
+**One place to change, all within `restore.py`.**
 
-| 环节 | 当前实现 | 替换方式 |
+| Stage | Current implementation | How to replace |
 | --- | --- | --- |
-| 定时 | `find_frame_start()`，互相关取峰 | 改为匹配滤波 + 门限检测、或基于循环前缀的定时 |
-| 信道估计 | `estimate_channel()`，相关法 | 改为 LS（解 Toeplitz 方程）、MMSE、或频域 LS |
+| Timing | `find_frame_start()`, peak of the cross-correlation | matched filtering plus threshold detection, or cyclic-prefix-based timing |
+| Channel estimation | `estimate_channel()`, correlation method | LS (solving the Toeplitz equations), MMSE, or frequency-domain LS |
 
-**必须保持的接口**：`find_frame_start(rx, probe)` 返回 `(tau, c)`，其中 `c` 用于绘图；`estimate_channel(c, tau, n_taps, np_len)` 返回长度 `n_taps` 的复抽头向量。后续均衡器只依赖这两者。
+**Interface to preserve**: `find_frame_start(rx, probe)` returns `(tau, c)`, where `c` is used for plotting; `estimate_channel(c, tau, n_taps, np_len)` returns a complex tap vector of length `n_taps`. The downstream equalizer depends only on these two.
 
-**注意**：`search_delay()` 以 `ĥ` 计算合成响应来评估 SINR，因此信道估计的准确性会直接影响延迟选择。若替换为更精确的估计器，延迟选择通常也会随之改善。
+**Note**: `search_delay()` evaluates the SINR from a composite response computed with `ĥ`, so the accuracy of the channel estimate directly affects delay selection. If a more accurate estimator is substituted, delay selection will usually improve as well.
 
-### 7.6 替换均衡器（接收算法类）
+### 7.6 Replacing the Equalizer (Receiver Algorithm)
 
-**改两处，仅限 `restore.py`。**
+**Two places to change, all within `restore.py`.**
 
-1. 新增 `solve_xxx(rx_probe, probe, m_taps, ...) -> (w, mse)`；
-2. 在 `main()` 的 `--solver` 分派中增加一支。
+1. add `solve_xxx(rx_probe, probe, m_taps, ...) -> (w, mse)`;
+2. add a branch to the `--solver` dispatch in `main()`.
 
-**必须保持的接口**：返回与 `m_taps` 等长的复权向量 `w`，且满足 `y[n] = Σ_k conj(w[k])·rx[n−k]`。后续 `equalize()` 与判决无需改动。
+**Interface to preserve**: return a complex weight vector `w` of the same length as `m_taps`, satisfying `y[n] = Σ_k conj(w[k])·rx[n−k]`. The downstream `equalize()` and the decision need no change.
 
-**可选替换**：MMSE（需噪声方差）、RLS（收敛更快）、判决反馈均衡（DFE，对抗深衰落）、最大似然序列检测（MLSE，复杂度高但最优）。
+**Optional replacements**: MMSE (requires the noise variance), RLS (faster convergence), decision-feedback equalization (DFE, robust against deep fading), maximum-likelihood sequence detection (MLSE, high complexity but optimal).
 
-> 注意：不同均衡器的固有延迟不同。`--eq-delay` 为 `None` 时由 `search_delay()` 自动搜索；若新算法有确定延迟，显式传入可省去搜索。
+> Note: different equalizers have different inherent delays. When `--eq-delay` is `None`, `search_delay()` searches automatically; if the new algorithm has a fixed delay, passing it explicitly saves the search.
 > 
 
-### 7.7 扩展评估指标（评估类）
+### 7.7 Extending the Evaluation Metrics (Evaluation)
 
-**改一处**：`evaluate.py::compare()` 与 `build_manifest()`。
+**One place to change**: `evaluate.py::compare()` and `build_manifest()`.
 
-新增指标只需在 `compare()` 的返回字典中加字段，并在 `build_manifest()` 中归入相应层。`main()` 无需改动——终端只输出清单路径与弹窗列表。
+Adding a metric only requires adding a field to the dictionary returned by `compare()` and classifying it into the appropriate level in `build_manifest()`. `main()` needs no change — the terminal only prints the manifest path and the list of windows.
 
-**典型扩展**：误差矢量幅度（EVM）、星座图收敛度、不同信噪比下的吞吐量、算法运行时间。
+**Typical extensions**: error vector magnitude (EVM), constellation convergence, throughput at different SNRs, algorithm runtime.
 
-### 7.8 模块化重构建议
+### 7.8 Modularization Suggestions
 
-当前实现已做到“接口稳定”，但仍有若干耦合点值得拆开：
+The current implementation has achieved "stable interfaces", but several coupling points are still worth pulling apart:
 
-| 现状 | 问题 | 建议 |
+| Current state | Problem | Suggestion |
 | --- | --- | --- |
-| 训练序列的类型在 `transform.py` 与 `restore.py` 中各写一份调用 | 换序列要改两处，易漏 | 抽出 `probes.py`，统一入口 |
-| 信道只有 `make_channel()` 一个函数 | 多信道模型需并列实现 | 抽出 `channels.py`，以类或工厂函数组织 |
-| 噪声只有 `add_awgn()` | 同上 | 抽出 `noise.py` |
-| 均衡器通过 `--solver` 字符串分派 | 新增需改 `if/elif` 链 | 改为字典注册表 `{"wiener": solve_wiener, ...}` |
+| The training sequence type is invoked separately in `transform.py` and `restore.py` | changing the sequence means two edits, easy to miss one | extract `probes.py` with a single entry point |
+| The channel has only the single function `make_channel()` | multiple channel models must be implemented side by side | extract `channels.py`, organized as classes or factory functions |
+| The noise has only `add_awgn()` | as above | extract `noise.py` |
+| The equalizer is dispatched by the `--solver` string | adding one means editing an `if/elif` chain | switch to a dictionary registry `{"wiener": solve_wiener, ...}` |
 
-完成上述拆分后，“换一个环节”将从“改代码”降为“换配置项”，平台的实验效率会有实质提升。
+Once these splits are done, "replacing a stage" drops from "editing code" to "switching a configuration item", and the platform's experimental efficiency gains substantially.
 
 ---
 
-## 8. 模块与函数参考
+## 8. Module and Function Reference
 
 ### 8.1 `prime_and_m.py`
 
-在给定区间搜索同时满足“素数”与“`2^m − 1`”的整数，用于确定训练序列长度。
+Searches a given interval for integers that are simultaneously prime and of the form `2^m − 1`, in order to determine the training sequence length.
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `is_prime` | `is_prime(n) -> bool` | 试除法；跳过偶数，上界 `isqrt(n)` |
+| `is_prime` | `is_prime(n) -> bool` | Trial division; skips even numbers, upper bound `isqrt(n)` |
 | `is_mersenne_number` | `is_mersenne_number(n) -> bool` | `n > 0 and (n & (n+1)) == 0` |
 
-脚本在 `100 ~ 1000` 内求交集，输出 `[127]`。
+The script intersects the two sets over `100 ~ 1000` and outputs `[127]`.
 
 ### 8.2 `probe_m.py`
 
-m 序列的最优配置搜索。`N = 127` 时空间为 18 个本原多项式 × 127 个非零初态 = **2286 个序列**。
+Optimal-configuration search for m-sequences. For `N = 127` the space is 18 primitive polynomials × 127 nonzero initial states = **2286 sequences**.
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `lfsr_period` | `lfsr_period(taps, m) -> int` | 从 `1,0,…,0` 起运行 LFSR，返回回到初态的步数；最大长度配置返回 `2^m−1` |
-| `run_lfsr` | `run_lfsr(taps, state, steps) -> ndarray` | 产生 `steps` 个 0/1 输出；`taps` 为参与异或的级号 |
-| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | 非周期峰值旁瓣比（dB） |
-| `find_polynomials` | `find_polynomials(m) -> list` | 枚举所有最大长度反馈配置 |
-| `main` | `main() -> int` | 双重循环遍历“多项式 × 初态”，按 PSLR 排序输出 |
+| `lfsr_period` | `lfsr_period(taps, m) -> int` | Runs the LFSR starting from `1,0,…,0` and returns the number of steps to return to the initial state; a maximum-length configuration returns `2^m−1` |
+| `run_lfsr` | `run_lfsr(taps, state, steps) -> ndarray` | Produces `steps` 0/1 outputs; `taps` are the stage numbers entering the XOR |
+| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | Aperiodic peak sidelobe ratio (dB) |
+| `find_polynomials` | `find_polynomials(m) -> list` | Enumerates all maximum-length feedback configurations |
+| `main` | `main() -> int` | Double loop over "polynomial × initial state", sorted by PSLR and printed |
 
-**结果**：最优 `taps = (7,1,2,3)`、初态全 1，PSLR = −24.01 dB；最差 −17.99 dB，均值 −20.75 ± 0.85 dB。`--m` 可推广到其他阶（`m = 8 → N = 255`）。
+**Results**: best `taps = (7,1,2,3)` with an all-ones initial state, PSLR = −24.01 dB; worst −17.99 dB, mean −20.75 ± 0.85 dB. `--m` generalizes to other orders (`m = 8 → N = 255`).
 
 ### 8.3 `probe_zc.py`
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `zc` | `zc(n, u) -> ndarray` | `p[k] = exp(−jπu·k(k+1)/n)`，单位模 |
-| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | 非周期峰值旁瓣比 |
-| `periodic_pslr` | `periodic_pslr(p) -> float` | 周期峰值旁瓣比；对所有 `u` 均应接近 0，作为对照 |
-| `main` | `main() -> int` | 遍历 1..N−1 中与 N 互质的根指数 |
+| `zc` | `zc(n, u) -> ndarray` | `p[k] = exp(−jπu·k(k+1)/n)`, unit magnitude |
+| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | Aperiodic peak sidelobe ratio |
+| `periodic_pslr` | `periodic_pslr(p) -> float` | Periodic peak sidelobe ratio; should be near 0 for every `u`, serving as a control |
+| `main` | `main() -> int` | Iterates over root indices in 1..N−1 that are coprime to N |
 
-**结果**：`u = 1`（与 `u = 126` 并列）最优，PSLR = −27.37 dB；最差 `u = 125` 为 −9.94 dB，均值 −13.99 ± 3.93 dB。
+**Results**: `u = 1` (tied with `u = 126`) is best, PSLR = −27.37 dB; the worst, `u = 125`, is −9.94 dB, mean −13.99 ± 3.93 dB.
 
-> 非周期旁瓣强烈依赖根指数，而周期旁瓣对所有 `u` 均为零。帧同步使用非周期互相关，故**必须指定 `u`**。
+> The aperiodic sidelobes depend strongly on the root index, whereas the periodic sidelobes vanish for every `u`. Frame timing uses aperiodic cross-correlation, so **`u` must be specified**.
 > 
 
 ### 8.4 `probe_random.py`
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | 同上 |
+| `aperiodic_pslr` | `aperiodic_pslr(p) -> float` | as above |
 | `make_random` | `make_random(n, seed) -> ndarray` | `default_rng(seed).choice([-1, +1], n)` |
-| `main` | `main() -> int` | 遍历 `base_seed .. base_seed + trials − 1` |
+| `main` | `main() -> int` | Iterates over `base_seed .. base_seed + trials − 1` |
 
-**结果**：5000 个种子中最优 `seed = 1739`，PSLR = −19.80 dB；最差 −7.59 dB，均值 −14.11 ± 1.51 dB。扩大至 20000 个未找到更优值，该族在 `N = 127` 时的下限约 −20 dB。
+**Results**: among 5000 seeds the best is `seed = 1739`, PSLR = −19.80 dB; worst −7.59 dB, mean −14.11 ± 1.51 dB. Extending to 20000 seeds found no better value; this family has a floor of about −20 dB at `N = 127`.
 
 ### 8.5 `probe_compare.py`
 
-将三族最优配置与其余候选置于同一指标下比较，并导出胜者。
+Compares the best configuration of each of the three families against the remaining candidates under a single metric, and exports the winner.
 
-| 名称 | 说明 |
+| Name | Description |
 | --- | --- |
-| `N = 127` | 统一长度（控制变量） |
-| `FLOOR = −60.0` | 绘图下限，避免 `−inf` 撑破坐标轴 |
-| `MSEQ_TAPS` / `MSEQ_STATE` / `MSEQ_SPACE` | m 序列最优配置与搜索空间 2286 |
-| `ZC_U` / `ZC_SPACE` | ZC 最优根指数与搜索空间 126 |
-| `RANDOM_SEED` / `RANDOM_SPACE` | 随机序列最优种子与搜索空间 5000 |
+| `N = 127` | Common length (control) |
+| `FLOOR = −60.0` | Plot floor, to keep `−inf` from blowing up the axes |
+| `MSEQ_TAPS` / `MSEQ_STATE` / `MSEQ_SPACE` | Best m-sequence configuration and search space 2286 |
+| `ZC_U` / `ZC_SPACE` | Best ZC root index and search space 126 |
+| `RANDOM_SEED` / `RANDOM_SPACE` | Best random seed and search space 5000 |
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `aperiodic_autocorr` | `aperiodic_autocorr(p) -> ndarray` | `R[m] = Σ_k conj(p[k])·p[k+m]`，用 `np.vdot` 保证共轭 |
-| `to_db` | `to_db(R) -> ndarray` | 相对主峰的 dB 值，截断到 `FLOOR` |
-| `seq_ones` / `seq_impulse` / `seq_chirp` / `seq_legendre` | `(n) -> ndarray` | 四种无自由参数的候选 |
-| `seq_random` | `seq_random(n, seed) -> ndarray` | 随机 ±1 |
-| `seq_mseq` | `seq_mseq(n, taps, state) -> ndarray` | 由反馈抽头与初态生成 m 序列，映射为 ±1 |
+| `aperiodic_autocorr` | `aperiodic_autocorr(p) -> ndarray` | `R[m] = Σ_k conj(p[k])·p[k+m]`, using `np.vdot` to guarantee conjugation |
+| `to_db` | `to_db(R) -> ndarray` | Values in dB relative to the main peak, clipped to `FLOOR` |
+| `seq_ones` / `seq_impulse` / `seq_chirp` / `seq_legendre` | `(n) -> ndarray` | The four candidates with no free parameters |
+| `seq_random` | `seq_random(n, seed) -> ndarray` | Random ±1 |
+| `seq_mseq` | `seq_mseq(n, taps, state) -> ndarray` | Generates an m-sequence from the feedback taps and initial state, mapped to ±1 |
 | `seq_zc` | `seq_zc(n, u) -> ndarray` | Zadoff-Chu |
-| `choose_best` | `choose_best(rows) -> (dict, int)` | 按 PSLR 选优；排除无处理增益的单脉冲；并列时优先 `zc` |
-| `export_config` | `export_config(winner) -> Path` | 写出协议配置，供 `transform.py` 读取 |
-| `main` | `main() -> int` | 计算、排序、打印、导出、绘图 |
+| `choose_best` | `choose_best(rows) -> (dict, int)` | Selects by PSLR; excludes the single impulse (no processing gain); breaks ties in favor of `zc` |
+| `export_config` | `export_config(winner) -> Path` | Writes the protocol configuration that `transform.py` reads |
+| `main` | `main() -> int` | Compute, sort, print, export, plot |
 
 ### 8.6 `transform.py`
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `seq_zc` | `seq_zc(n, u=ZC_U) -> ndarray` | 训练序列 |
-| `bytes_to_bits` | `bytes_to_bits(raw) -> ndarray` | `np.unpackbits`，每字节 8 位、高位在前 |
-| `bits_to_qpsk` | `bits_to_qpsk(bits) -> ndarray` | 每 2 bit 一个符号，`b0 → 实部`、`b1 → 虚部`，乘 `QPSK_SCALE = 1/√2` |
-| `qpsk_to_bits` | `qpsk_to_bits(sym) -> ndarray` | 去归一化后按象限判决；与 `bits_to_qpsk` 严格互逆 |
+| `seq_zc` | `seq_zc(n, u=ZC_U) -> ndarray` | Training sequence |
+| `bytes_to_bits` | `bytes_to_bits(raw) -> ndarray` | `np.unpackbits`, 8 bits per byte, most significant bit first |
+| `bits_to_qpsk` | `bits_to_qpsk(bits) -> ndarray` | One symbol per 2 bits, `b0 → real part`, `b1 → imaginary part`, multiplied by `QPSK_SCALE = 1/√2` |
+| `qpsk_to_bits` | `qpsk_to_bits(sym) -> ndarray` | Denormalizes, then decides by quadrant; exact inverse of `bits_to_qpsk` |
 | `bits_to_bytes` | `bits_to_bytes(bits) -> bytes` | `np.packbits` |
-| `main` | `main() -> int` | 读配置 → 生成训练序列 → 组帧 → 存 `tx.npy` → 回写配置 |
+| `main` | `main() -> int` | Read config → generate training sequence → frame → save `tx.npy` → write config back |
 
-`main` 流程：读取 `out/probe.json`（不存在则用默认 `ZC/127/1`）→ 读源文件字节 → 转比特 → QPSK 映射 → 前置训练序列 → `np.save` → 合并 `source_name / n_bytes / n_data_symbols / n_total_symbols` 回同一份配置。
+`main` flow: read `out/probe_for_transform.json` (falling back to the default `ZC/127/1` when the file is absent or a field is missing) → read the source file's bytes → convert to bits → QPSK mapping → prepend the training sequence → `np.save` → merge `source_name / n_bytes / n_data_symbols / n_total_symbols` into `out/probe.json`.
 
 ### 8.7 `channel.py`
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `make_channel` | `make_channel(n_paths, rng) -> ndarray` | 抽头延迟线；首径 1，后续逐条乘 `U(0.3, 0.8)` 并附随机相位 |
-| `add_awgn` | `add_awgn(y, snr_db, rng) -> (y+noise, noise, sigma, measured_db)` | 按 §6.2 生成复噪声，返回实测信噪比用于自检 |
-| `main` | `main() -> int` | 卷积 → 加噪 → 前置零符号 → 存 `rx.npy` 与 `channel_truth.json` |
+| `make_channel` | `make_channel(n_paths, rng) -> ndarray` | Tapped delay line; the first path is 1, each subsequent one is multiplied by `U(0.3, 0.8)` with a random phase |
+| `add_awgn` | `add_awgn(y, snr_db, rng) -> (y+noise, noise, sigma, measured_db)` | Generates complex noise per §6.2 and returns the measured SNR for self-check |
+| `main` | `main() -> int` | Convolve → add noise → prepend zero symbols → save `rx.npy` and `channel_truth.json` |
 
 ### 8.8 `restore.py`
 
-接收机仅使用 `out/rx.npy` 与 `out/probe.json`。
+The receiver uses only `out/rx.npy` and `out/probe.json`.
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `find_frame_start` | `find_frame_start(rx, probe) -> (tau, c)` | 互相关并取峰值位置，同时返回相关序列供绘图 |
+| `find_frame_start` | `find_frame_start(rx, probe) -> (tau, c)` | Cross-correlates and takes the peak position, also returning the correlation sequence for plotting |
 | `estimate_channel` | `estimate_channel(c, tau, n_taps, np_len) -> ndarray` | `ĥ[l] = c[τ+l] / Np` |
-| `solve_wiener` | `solve_wiener(rx_probe, probe, m_taps, reg, delay) -> (w, mse)` | 构造 `X`、`d`，Tikhonov 增广后 `lstsq` 求解，返回 `conj(u)` 与训练 MSE |
-| `search_delay` | `search_delay(rx_probe, probe, h_hat, m_taps, reg, noise_var) -> (delay, w, sinr, table)` | 遍历延迟，最大化合成响应的 SINR，返回实际峰位 |
-| `lms_train` | `lms_train(rx_probe, probe, m_taps, mu, epochs, delay) -> (w, mse_hist)` | 逐符号 LMS，返回每轮 MSE |
+| `solve_wiener` | `solve_wiener(rx_probe, probe, m_taps, reg, delay) -> (w, mse)` | Builds `X` and `d`, solves with `lstsq` after Tikhonov augmentation, returns `conj(u)` and the training MSE |
+| `search_delay` | `search_delay(rx_probe, probe, h_hat, m_taps, reg, noise_var) -> (delay, w, sinr, table)` | Traverses delays to maximize the SINR of the composite response, returning the actual peak position |
+| `lms_train` | `lms_train(rx_probe, probe, m_taps, mu, epochs, delay) -> (w, mse_hist)` | Symbol-by-symbol LMS, returning the MSE per epoch |
 | `equalize` | `equalize(rx, w) -> ndarray` | `np.convolve(rx, conj(w))` |
-| `main` | `main() -> int` | 定时 → 估计 → 均衡 → 判决 → 写文件 → 写估计文件 |
+| `main` | `main() -> int` | Timing → estimation → equalization → decision → write file → write estimate file |
 
-`--no` 时跳过第 2、3 步（信道估计与均衡），直接对数据段判决；输出文件名追加 `_no`，估计文件写为 `channel_estimate_no.json`（仅含定时信息）。
+With `--no`, steps 2 and 3 (channel estimation and equalization) are skipped and the data segment is decided directly; the output file name gets a `_no` suffix and the estimate file is written as `channel_estimate_no.json` (timing information only).
 
-估计文件与控制台输出一一对应：
+The estimate file corresponds one-to-one with the console output:
 
 ```json
 {
@@ -928,46 +927,46 @@ m 序列的最优配置搜索。`N = 127` 时空间为 18 个本原多项式 × 
 }
 ```
 
-`--no` 时仅保留 `Received signal`、`Protocol`、`Timing`、`Output` 四段。
+With `--no`, only the four sections `Received signal`, `Protocol`, `Timing`, and `Output` are kept.
 
 ### 8.9 `fix_wav_header.py`
 
-WAV 的 44 字节头亦属载荷，误码会摧毁它（实测 11% 误码率下 44 字节中平均 21 字节出错），播放器将无法打开。
+The 44-byte WAV header is also payload, and bit errors destroy it (at the measured 11% BER, on average 21 of the 44 bytes were wrong), leaving the file unopenable by players.
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `make_header` | `make_header(data_bytes, rate, channels, bits) -> bytes` | 生成标准 44 字节 PCM 头（RIFF / fmt / data） |
-| `main` | `main() -> int` | 丢弃输入的前 `--data-offset` 字节，用参数重建头后拼接 |
+| `make_header` | `make_header(data_bytes, rate, channels, bits) -> bytes` | Builds a standard 44-byte PCM header (RIFF / fmt / data) |
+| `main` | `main() -> int` | Discards the first `--data-offset` bytes of the input, rebuilds the header from the parameters, and concatenates |
 
-合法性依据：容器格式是**公开约定**（16 位 PCM / 48 kHz / 立体声），接收端可自行重建，与“知道调制方式是 QPSK”属同类先验。**音频采样不修改一个字节**，故修复后的文件仍完整保留多径与噪声的影响——它只让文件能被播放器解析，不提供任何纠错。
+Justification for its legitimacy: the container format is a **public convention** (16-bit PCM / 48 kHz / stereo) that the receiver can rebuild on its own; this is the same kind of prior as "knowing the modulation is QPSK". **Not a single byte of the audio samples is modified**, so the repaired file still carries the full effect of multipath and noise — it only makes the file parseable by a player, and provides no error correction.
 
 ### 8.10 `evaluate.py`
 
-指标与绘图合一。不保存图片，结果以窗口显示；指标写入 `out/evaluate.json`，终端仅报告保存路径与弹窗清单。
+Metrics and plotting are combined. No images are saved; results are shown in windows. Metrics are written to `out/evaluate.json`, and the terminal reports only the save path and the list of windows.
 
-| 函数 | 签名 | 说明 |
+| Function | Signature | Description |
 | --- | --- | --- |
-| `bit_errors` | `bit_errors(ref, rec) -> (int, int)` | 逐比特比较，返回错误比特数与参与比较的比特数 |
-| `byte_differences` | `byte_differences(ref, rec) -> int` | 不同字节数 |
-| `first_difference` | `first_difference(ref, rec) -> int \| None` | 首个不同字节的下标 |
-| `read_wav` | `read_wav(path) -> (ndarray \| None, int \| None)` | 16 位 PCM → 单声道浮点；非 WAV 返回 `(None, None)` |
-| `audio_metrics` | `audio_metrics(x, y) -> dict` | 相关系数、归一化均方误差、重建信噪比、最大/均方根误差 |
-| `_field` | `_field(t, *names)` | 不区分大小写地取字段 |
-| `h_from_truth` | `h_from_truth(t) -> ndarray` | 由 `Amplitude`/`Phase`（兼容 `Magnitude`/`Phase`、`h_real`/`h_imag`）重建复数抽头 |
-| `compare` | `compare(ref_path, rec_path) -> dict` | 汇总字节层与比特层，可能时附加音频层 |
-| `stft_db` | `stft_db(x, n_fft=256, hop=128) -> ndarray` | 短时傅里叶变换，返回 dB 幅度谱 |
-| `build_manifest` | `build_manifest(m, ref_path, rec_path, windows) -> dict` | 组织为可存档的评估清单 |
-| `main` | `main() -> int` | 计算 → 弹窗 → 写清单 |
+| `bit_errors` | `bit_errors(ref, rec) -> (int, int)` | Bit-by-bit comparison; returns the number of erroneous bits and the number of bits compared |
+| `byte_differences` | `byte_differences(ref, rec) -> int` | Number of differing bytes |
+| `first_difference` | `first_difference(ref, rec) -> int \| None` | Index of the first differing byte |
+| `read_wav` | `read_wav(path) -> (ndarray \| None, int \| None)` | 16-bit PCM → mono float; returns `(None, None)` for non-WAV input |
+| `audio_metrics` | `audio_metrics(x, y) -> dict` | Correlation coefficient, normalized MSE, reconstruction SNR, max/RMS error |
+| `_field` | `_field(t, *names)` | Case-insensitive field lookup |
+| `h_from_truth` | `h_from_truth(t) -> ndarray` | Rebuilds complex taps from `Amplitude`/`Phase` (also accepting `Magnitude`/`Phase`, `h_real`/`h_imag`) |
+| `compare` | `compare(ref_path, rec_path) -> dict` | Aggregates the byte and bit levels, adding the audio level when possible |
+| `stft_db` | `stft_db(x, n_fft=256, hop=128) -> ndarray` | Short-time Fourier transform, returning the dB magnitude spectrum |
+| `build_manifest` | `build_manifest(m, ref_path, rec_path, windows) -> dict` | Organizes the results into an archivable evaluation manifest |
+| `main` | `main() -> int` | Compute → windows → write manifest |
 
-**三层指标**
+**Three-level metrics**
 
-| 层 | 字段 | 判读 |
+| Level | Fields | Interpretation |
 | --- | --- | --- |
-| 字节层 | `Different bytes`、`First difference` | 首个差异若落在 0~43 字节，说明容器头已毁、文件无法打开；若在数百字节之后，说明头完好、仅音频段有杂音 |
-| 比特层 | `Erroneous bits`、`BER` | 链路最终性能 |
-| 音频层 | `Correlation coefficient`、`Normalized MSE`、`Reconstruction SNR`、`Max absolute error`、`RMS error` | `Correlation coefficient` 衡量波形形状相似度；`Max absolute error` 接近 1.0 表示存在爆音 |
+| Byte level | `Different bytes`, `First difference` | If the first difference falls within bytes 0–43, the container header is destroyed and the file cannot be opened; if it is hundreds of bytes in, the header is intact and only the audio segment is noisy |
+| Bit level | `Erroneous bits`, `BER` | Final link performance |
+| Audio level | `Correlation coefficient`, `Normalized MSE`, `Reconstruction SNR`, `Max absolute error`, `RMS error` | `Correlation coefficient` measures waveform shape similarity; `Max absolute error` near 1.0 indicates pops |
 
-**评估清单**
+**Evaluation manifest**
 
 ```json
 {
@@ -986,172 +985,172 @@ WAV 的 44 字节头亦属载荷，误码会摧毁它（实测 11% 误码率下 
 }
 ```
 
-**三张图**
+**Three plots**
 
-| 窗口 | 内容 |
+| Window | Content |
 | --- | --- |
-| Waveform fit | 局部波形、样本散点（`y = x` 参考线）、误差波形、分帧 RMS |
-| Spectrum comparison | 原始 / 还原 / 差值 三张语谱图 |
-| Signal level（需 `--rx`） | 互相关峰、真实 vs 估计信道、未均衡与均衡后星座图 |
+| Waveform fit | Local waveform, sample scatter (`y = x` reference line), error waveform, per-frame RMS |
+| Spectrum comparison | Three spectrograms: original / recovered / difference |
+| Signal level (requires `--rx`) | Cross-correlation peak, true vs. estimated channel, constellations before and after equalization |
 
 ---
 
-## 9. 命令行参考
+## 9. Command-Line Reference
 
-| 程序 | 参数 | 默认 | 说明 |
+| Program | Argument | Default | Description |
 | --- | --- | --- | --- |
-| `probe_m.py` | `--m` | 7 | LFSR 阶数，决定 `N = 2^m − 1` |
-|  | `--top` | 10 | 打印前多少名 |
-| `probe_zc.py` | `--n` | 127 | 序列长度 |
-|  | `--top` | 10 | 同上 |
-| `probe_random.py` | `--n` | 127 | 序列长度 |
-|  | `--trials` | 1000 | 搜索的种子数 |
-|  | `--base-seed` | 0 | 起始种子 |
-|  | `--top` | 10 | 同上 |
-| `probe_compare.py` | — | — | 无参数，配置以常量给出 |
-| `transform.py` | `--file` | 必填 | 源文件路径 |
-|  | `--np` | 127 | 训练序列长度（配置文件存在时以配置为准） |
-|  | `--out` | `out/tx.npy` | 输出路径 |
-| `channel.py` | `--tx` / `--out` | `out/tx.npy` / `out/rx.npy` | 输入 / 输出 |
-|  | `--truth` | `out/channel_truth.json` | 真实参数输出 |
-|  | `--snr` | 15.0 | 信噪比 dB |
-|  | `--paths` | 3 | 径数 |
-|  | `--delay` | 37 | 帧前插入的零符号数 |
-|  | `--seed` | 0 | 随机种子（同时决定抽头与噪声） |
-|  | `--no-truth` | 关 | 不写真实参数文件 |
-| `restore.py` | `--rx` / `--meta` | `out/rx.npy` / `out/probe.json` | 输入 |
-|  | `--out` | `out/recovered<ext>` | 输出路径 |
-|  | `--l` | 8 | 信道估计抽头数（应 ≥ 真实径数） |
-|  | `--m` | 16 | 均衡器阶数 |
-|  | `--solver` | `wiener` | `wiener` 或 `lms` |
-|  | `--reg` | 1e-3 | Tikhonov 正则化系数 |
-|  | `--eq-delay` | 自动 | 均衡器固有延迟 |
-|  | `--mu` / `--epochs` | 0.02 / 10 | LMS 步长与训练轮数 |
-|  | `--no` | 关 | 跳过信道估计与均衡 |
-| `fix_wav_header.py` | `--in` / `--out` | 必填 / `<in>_playable.wav` | 输入 / 输出 |
-|  | `--rate` / `--channels` / `--bits` | 48000 / 2 / 16 | 头参数 |
-|  | `--data-offset` | 44 | 音频数据起始偏移 |
-| `evaluate.py` | `--original` / `--recovered` | 必填 | 对比文件 |
-|  | `--rx` / `--meta` / `--truth` | — / `out/probe.json` / `out/channel_truth.json` | 信号层面绘图所需 |
-|  | `--json` | `out/evaluate.json` | 评估清单路径 |
+| `probe_m.py` | `--m` | 7 | LFSR order, determines `N = 2^m − 1` |
+|  | `--top` | 10 | How many top entries to print |
+| `probe_zc.py` | `--n` | 127 | Sequence length |
+|  | `--top` | 10 | As above |
+| `probe_random.py` | `--n` | 127 | Sequence length |
+|  | `--trials` | 1000 | Number of seeds to search |
+|  | `--base-seed` | 0 | Starting seed |
+|  | `--top` | 10 | As above |
+| `probe_compare.py` | — | — | No arguments; configuration is given as constants |
+| `transform.py` | `--file` | required | Source file path |
+|  | `--np` | 127 | Training sequence length (the config file takes precedence when present) |
+|  | `--out` | `out/tx.npy` | Output path |
+| `channel.py` | `--tx` / `--out` | `out/tx.npy` / `out/rx.npy` | Input / output |
+|  | `--truth` | `out/channel_truth.json` | True-parameter output |
+|  | `--snr` | 15.0 | SNR in dB |
+|  | `--paths` | 3 | Number of paths |
+|  | `--delay` | 37 | Number of zero symbols inserted before the frame |
+|  | `--seed` | 0 | Random seed (determines both taps and noise) |
+|  | `--no-truth` | off | Do not write the true-parameter file |
+| `restore.py` | `--rx` / `--meta` | `out/rx.npy` / `out/probe.json` | Input |
+|  | `--out` | `out/recovered<ext>` | Output path |
+|  | `--l` | 8 | Number of channel estimation taps (should be ≥ the true number of paths) |
+|  | `--m` | 16 | Equalizer order |
+|  | `--solver` | `wiener` | `wiener` or `lms` |
+|  | `--reg` | 1e-3 | Tikhonov regularization coefficient |
+|  | `--eq-delay` | automatic | Inherent equalizer delay |
+|  | `--mu` / `--epochs` | 0.02 / 10 | LMS step size and number of training epochs |
+|  | `--no` | off | Skip channel estimation and equalization |
+| `fix_wav_header.py` | `--in` / `--out` | required / `<in>_playable.wav` | Input / output |
+|  | `--rate` / `--channels` / `--bits` | 48000 / 2 / 16 | Header parameters |
+|  | `--data-offset` | 44 | Offset at which the audio data begins |
+| `evaluate.py` | `--original` / `--recovered` | required | Files to compare |
+|  | `--rx` / `--meta` / `--truth` | — / `out/probe.json` / `out/channel_truth.json` | Needed for signal-level plots |
+|  | `--json` | `out/evaluate.json` | Evaluation manifest path |
 
 ---
 
-## 10. 数据产物
+## 10. Data Artifacts
 
-| 路径 | 类型 | 说明 |
+| Path | Type | Description |
 | --- | --- | --- |
-| `out/tx.npy` | `complex128` 一维数组 | 发送符号，长度 `Np + N_data` |
-| `out/rx.npy` | `complex128` 一维数组 | 接收符号，长度 `delay + Np + N_data + L − 1` |
-| `out/probe.json` | JSON | 协议参数（训练序列 + 帧长度） |
-| `out/channel_truth.json` | JSON | 真实信道参数（仅评估用） |
-| `out/channel_estimate.json` | JSON | 接收端估计结果 |
-| `out/channel_estimate_no.json` | JSON | `--no` 时的估计结果（仅定时） |
-| `out/evaluate.json` | JSON | 评估清单 |
-| `out/recovered.wav` / `out/recovered_no.wav` | WAV | 还原文件 |
+| `out/tx.npy` | `complex128` one-dimensional array | Transmitted symbols, length `Np + N_data` |
+| `out/rx.npy` | `complex128` one-dimensional array | Received symbols, length `delay + Np + N_data + L − 1` |
+| `out/probe_for_transform.json` | JSON | Probe design decision (written by `probe_compare.py`, read by `transform.py`) |
+| `out/probe.json` | JSON | Protocol parameters (training sequence + frame length) |
+| `out/channel_truth.json` | JSON | True channel parameters (evaluation only) |
+| `out/channel_estimate.json` | JSON | Receiver estimation results |
+| `out/channel_estimate_no.json` | JSON | Estimation results with `--no` (timing only) |
+| `out/evaluate.json` | JSON | Evaluation manifest |
+| `out/recovered.wav` / `out/recovered_no.wav` | WAV | Recovered files |
 
-`.npy` 为 NumPy 二进制数组格式：128 字节头记录 `dtype`、`shape`、字节序，其后裸数据可直接映射为数组，读写几乎无解析开销。`complex128` 表示每个复数占 128 位（16 字节）。
+`.npy` is NumPy's binary array format: a 128-byte header records `dtype`, `shape`, and byte order, after which the raw data maps directly to an array, so reading and writing incur almost no parsing overhead. `complex128` means each complex number occupies 128 bits (16 bytes).
 
 ---
 
-## 11. 复杂度与规模
+## 11. Complexity and Scale
 
-以 `N` 为帧长（符号数）、`Np` 为训练序列长度、`M` 为均衡器阶数：
+With `N` the frame length (in symbols), `Np` the training sequence length, and `M` the equalizer order:
 
-| 环节 | 复杂度 | 说明 |
+| Stage | Complexity | Description |
 | --- | --- | --- |
-| 组帧 | `O(N)` | 拼接 |
-| 多径卷积 | `O(N·L)` | `np.convolve` |
-| 加噪 | `O(N)` | 向量化 |
-| 互相关（定时） | `O(N·Np)` | 实测 96 万符号约 0.03 s |
-| 信道估计 | `O(Np·L)` | 除法 |
-| Wiener 解 | `O(K·M² + M³)`，`K ≈ Np − M` | 每次延迟一次小规模 `lstsq` |
-| 延迟搜索 | `O(M · 上式)` | 最多 `M` 次 |
-| 均衡 | `O(N·M)` | 一次卷积 |
-| 判决 | `O(N)` | 象限判断 |
+| Framing | `O(N)` | Concatenation |
+| Multipath convolution | `O(N·L)` | `np.convolve` |
+| Noise addition | `O(N)` | Vectorized |
+| Cross-correlation (timing) | `O(N·Np)` | About 0.03 s measured for 960k symbols |
+| Channel estimation | `O(Np·L)` | Division |
+| Wiener solution | `O(K·M² + M³)`, `K ≈ Np − M` | One small `lstsq` per delay |
+| Delay search | `O(M · the above)` | At most `M` times |
+| Equalization | `O(N·M)` | One convolution |
+| Decision | `O(N)` | Quadrant test |
 
-典型规模：15 秒 / 48 kHz / 立体声 WAV → 11 528 000 数据符号 → `rx.npy` 约 176 MB；`transform + channel + restore` 全流程约 5 s（单核，纯 NumPy）。内存是主要限制，计算时间并非瓶颈。
+Typical scale: a 15 s / 48 kHz / stereo WAV → 11 528 000 data symbols → an `rx.npy` of about 176 MB; the full `transform + channel + restore` pipeline takes about 5 s (single core, pure NumPy). Memory is the main constraint; compute time is not the bottleneck.
 
 ---
 
-## 12. 已知问题
+## 12. Known Issues
 
-| 问题 | 影响 | 处理 |
+| Issue | Impact | Workaround |
 | --- | --- | --- |
-| `probe_compare.py` 写出 `out/probe_config.json`，`transform.py` 读取 `out/probe.json` | 二者未接通，目前依赖默认值恰为 `ZC/127/1` | 将 `probe_compare.py` 的 `CONFIG_PATH` 改为 `out/probe.json` |
-| `probe_compare.py` 在模块层 `import matplotlib` | 任何从它导入函数的程序会连带引入绘图依赖 | 从 `transform.py` 导入 `seq_zc` 即可 |
-| 训练序列类型在 `transform.py` / `restore.py` 中硬编码为 ZC | 更换序列需改两处，易两端不一致 | 见 §8.5 模块化 |
-| `--seed` 同时决定抽头与噪声 | 不同信噪比下噪声为同一实现按比例缩放，BER 曲线可能出现台阶 | 扫点时逐点更换种子，或多次实现取平均 |
-| 单帧、静态信道 | 帧长超过信道相干时间时模型失效 | 分帧 + 帧间重新发送训练序列 |
+| `probe_compare.py` does `import matplotlib` at module level | Any program importing a function from it pulls in the plotting dependency | Import `seq_zc` from `transform.py` instead |
+| The training sequence type is hard-coded as ZC in `transform.py` / `restore.py` | Changing the sequence requires two edits, and the two ends easily diverge | See §7.8, modularization |
+| `--seed` determines both taps and noise | Across SNRs the noise is the same realization scaled proportionally, so the BER curve may show steps | Change the seed point by point when sweeping, or average over realizations |
+| Single frame, static channel | The model breaks down when the frame is longer than the channel coherence time | Split into frames and resend the training sequence between frames |
 
 ---
 
-## 13. 局限
+## 13. Limitations
 
-1. **无同步算法**：仅用互相关定位，未实现载波频偏估计与定时跟踪。
-2. **无纠错编码**：全部为裸比特，BER 即最终误码率。
-3. **单载波**：未实现 OFDM 与频域均衡。
-4. **符号级基带**：不涉及过采样、脉冲成形、匹配滤波。
-5. **静态信道**：一帧内信道不变，未建模衰落与多普勒。
-6. **纯软件**：未经真实线路、声卡或 SDR 验证。
-7. **采样率与信道无关**：`48 kHz` 等参数仅决定载荷大小与可听带宽，与多径、噪声无物理对应。
+1. **No synchronization algorithm**: localization relies solely on cross-correlation; carrier frequency offset estimation and timing tracking are not implemented.
+2. **No error-correcting coding**: all bits are raw, and the BER is the final error rate.
+3. **Single carrier**: OFDM and frequency-domain equalization are not implemented.
+4. **Symbol-level baseband**: no oversampling, pulse shaping, or matched filtering is involved.
+5. **Static channel**: the channel is constant within a frame; fading and Doppler are not modeled.
+6. **Pure software**: not validated over real lines, sound cards, or SDRs.
+7. **Sample rate is unrelated to the channel**: parameters such as `48 kHz` determine only the payload size and the audible bandwidth, with no physical correspondence to multipath or noise.
 
 ---
 
-## 14. 环境与复现
+## 14. Environment and Reproduction
 
 - Python 3.9+
-- 依赖：`numpy`、`matplotlib`
-- Windows 控制台默认 GBK，各脚本均调用 `ensure_utf8_console()` 将 stdout/stderr 重配置为 UTF-8
-- 全部路径相对于工作目录，输出统一写入 `out/`，该目录需可写
+- Dependencies: `numpy`, `matplotlib`
+- The Windows console defaults to GBK; every script calls `ensure_utf8_console()` to reconfigure stdout/stderr as UTF-8
+- All paths are relative to the working directory; output is written uniformly to `out/`, which must be writable
 
-### 复现顺序
+### Reproduction Order
 
 ```bash
-# 0) 训练序列选型（仅需一次）
+# 0) Training sequence selection (once only)
 python probe_compare.py
 
-# 1) 调制
+# 1) Modulation
 python transform.py --file test_audio.wav
 
-# 2) 信道
+# 2) Channel
 python channel.py
 
-# 3) 还原
-python restore.py                      # 均衡
-python restore.py --no                 # 基线
+# 3) Recovery
+python restore.py                      # equalization
+python restore.py --no                 # baseline
 python fix_wav_header.py --in out/recovered_no.wav
 
-# 4) 评估
+# 4) Evaluation
 python evaluate.py --original test_audio.wav --recovered out/recovered.wav --rx out/rx.npy
 ```
 
-### 附加实验
+### Additional Experiments
 
 ```bash
-# 均衡必要性（同一接收信号，两种处理）
+# Necessity of equalization (same received signal, two processing paths)
 python restore.py --no --out out/noeq.wav
 python fix_wav_header.py --in out/noeq.wav --out out/noeq_playable.wav
 
-# 信噪比扫描
+# SNR sweep
 for snr in 20 25 30 35; do
   python channel.py --snr $snr --paths 8 --out out/rx_$snr.npy
   python restore.py --rx out/rx_$snr.npy --out out/rec_$snr.wav
   python evaluate.py --original test_audio.wav --recovered out/rec_$snr.wav --json out/eval_$snr.json
 done
 
-# 更换训练序列长度
+# Changing the training sequence length
 python probe_m.py --m 8                # N = 255
 python transform.py --file test_audio.wav --np 255
 ```
 
 ---
 
-## 附录 A 一次完整运行记录
+## Appendix A: A Complete Run Log
 
 ```
 $ python transform.py --file test_audio.wav
-Probe config  out/probe.json -> kind=zc, n=127, u=1
+Probe config  out/probe_for_transform.json -> kind=zc, n=127, u=1   [file]
 Source file  test_audio.wav  (2882044 bytes)
   Bits         23056352
   Data symbols 11528176
