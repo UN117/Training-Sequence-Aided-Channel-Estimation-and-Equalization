@@ -229,7 +229,7 @@ $$
 ### 3.4 收端
 
 $$
-\hat\tau=\arg\max_{m}\left|\sum_{t=0}^{N_p-1}p^{*}[t]\,r[m+t]\right|
+\hat\tau=\arg\max_{m}\left|\sum_{t=0}^{N_p-1}p^{\ast}[t]\,r[m+t]\right|
 $$
 
 $$
@@ -243,7 +243,7 @@ $$
 $$
 \hat s[n]=\mathrm{sgn}\!\big(\Re\,\hat y[n]\big)+j\,\mathrm{sgn}\!\big(\Im\,\hat y[n]\big),
 \qquad
-\hat y[n]=\sum_{k=0}^{M-1} w^{*}[k]\,r[n-k]
+\hat y[n]=\sum_{k=0}^{M-1} w^{\ast}[k]\,r[n-k]
 $$
 
 各步的推导见 §5。
@@ -253,7 +253,7 @@ $$
 **峰值旁瓣比Peak Sidelobe Ratio**（非周期自相关，评价训练序列的定时锐度）：
 
 $$
-R[m]=\sum_{k=0}^{N-1-m}p^{*}[k]\,p[k+m]
+R[m]=\sum_{k=0}^{N-1-m}p^{\ast}[k]\,p[k+m]
 $$
 
 $$
@@ -270,7 +270,7 @@ $$
 
 $$
 \mathrm{SINR}=10\log_{10}\frac{\big|g[d]\big|^{2}}{\displaystyle\sum_{j\neq d}\big|g[j]\big|^{2}+\sigma^{2}\|\mathbf{w}\|^{2}},
-\qquad g=h*\mathbf{w}^{*}
+\qquad g=h\ast\mathbf{w}^{\ast}
 $$
 
 **误比特率Bit Error Ratio**：
@@ -370,20 +370,20 @@ $$
 **ZC 与 chirp 的等价性**。二者满足
 
 $$
-p_{zc}[k]=p^{*}_{chirp}[k]\cdot e^{-j\pi k/N}
+p_{zc}[k]=p^{\ast}_{chirp}[k]\cdot e^{-j\pi k/N}
 $$
 
 即仅相差一个共轭与一个线性相位。考察这两个操作对自相关模值的影响：
 
 $$
-R_{p^{*}}[m]=\sum_k p[k]\,p^{*}[k+m]=\overline{R_{p}[m]}
+R_{p^{\ast}}[m]=\sum_k p[k]\,p^{\ast}[k+m]=\overline{R_{p}[m]}
 \;\Longrightarrow\;
-\big|R_{p^{*}}[m]\big|=\big|R_{p}[m]\big|
+\big|R_{p^{\ast}}[m]\big|=\big|R_{p}[m]\big|
 $$
 
 $$
 R_{p\,e^{j\omega k}}[m]
-=\sum_k p^{*}[k]e^{-j\omega k}\,p[k+m]e^{j\omega(k+m)}
+=\sum_k p^{\ast}[k]e^{-j\omega k}\,p[k+m]e^{j\omega(k+m)}
 =e^{j\omega m}R_{p}[m]
 \;\Longrightarrow\;
 \big|R_{p\,e^{j\omega k}}[m]\big|=\big|R_{p}[m]\big|
@@ -410,7 +410,7 @@ $$
 ### 5.1 定时
 
 $$
-c[m]=\sum_{t=0}^{N_p-1}p^{*}[t]\,r[m+t],
+c[m]=\sum_{t=0}^{N_p-1}p^{\ast}[t]\,r[m+t],
 \qquad
 \hat\tau=\arg\max_{m}\big|c[m]\big|
 $$
@@ -436,9 +436,9 @@ $$
 $$
 \begin{aligned}
 c[m]
-&=\sum_{t=0}^{N_p-1}p^{*}[t]\left(\sum_{l=0}^{L-1}h[l]\,p[m+t-l]+n[m+t]\right)\\
-&=\sum_{l=0}^{L-1}h[l]\underbrace{\sum_{t=0}^{N_p-1}p^{*}[t]\,p[m+t-l]}_{R_p(m-l)}
-+\underbrace{\sum_{t}p^{*}[t]\,n[m+t]}_{\text{noise term}}
+&=\sum_{t=0}^{N_p-1}p^{\ast}[t]\left(\sum_{l=0}^{L-1}h[l]\,p[m+t-l]+n[m+t]\right)\\
+&=\sum_{l=0}^{L-1}h[l]\underbrace{\sum_{t=0}^{N_p-1}p^{\ast}[t]\,p[m+t-l]}_{R_p(m-l)}
++\underbrace{\sum_{t}p^{\ast}[t]\,n[m+t]}_{\text{noise term}}
 \end{aligned}
 $$
 
@@ -477,7 +477,7 @@ $$
 令 $\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$，均衡器输出与误差为
 
 $$
-y[n]=\mathbf{w}^{H}\mathbf{x}_n=\sum_{k=0}^{M-1}w^{*}[k]\,r[n-k],
+y[n]=\mathbf{w}^{H}\mathbf{x}_n=\sum_{k=0}^{M-1}w^{\ast}[k]\,r[n-k],
 \qquad
 e[n]=p[n-d]-y[n]
 $$
@@ -488,28 +488,28 @@ $$
 \mathbf{w}_{\text{opt}}=\arg\min_{\mathbf{w}}\ \mathbb{E}\Big[\big|p[n-d]-\mathbf{w}^{H}\mathbf{x}_n\big|^{2}\Big]
 $$
 
-对 $\mathbf{w}^{*}$ 求导并令其为零，得 Wiener–Hopf 正规方程
+对 $\mathbf{w}^{\ast}$ 求导并令其为零，得 Wiener–Hopf 正规方程
 
 $$
 \mathbf{R}\,\mathbf{w}=\mathbf{p},
 \qquad
 \mathbf{R}=\mathbb{E}\big[\mathbf{x}_n\mathbf{x}_n^{H}\big],\quad
-\mathbf{p}=\mathbb{E}\big[\mathbf{x}_n\,d^{*}[n]\big]
+\mathbf{p}=\mathbb{E}\big[\mathbf{x}_n\,d^{\ast}[n]\big]
 $$
 
-**实现方式**。设 $\mathbf{u}=\mathbf{w}^{*}$，则 $y[n]=\mathbf{x}_n^{T}\mathbf{u}$，问题等价于线性最小二乘
+**实现方式**。设 $\mathbf{u}=\mathbf{w}^{\ast}$，则 $y[n]=\mathbf{x}_n^{T}\mathbf{u}$，问题等价于线性最小二乘
 
 $$
 \min_{\mathbf{u}}\ \big\|\mathbf{X}\mathbf{u}-\mathbf{d}\big\|^{2},
 \qquad
 \hat{\mathbf{u}}=\big(\mathbf{X}^{T}\mathbf{X}\big)^{-1}\mathbf{X}^{T}\mathbf{d},
 \qquad
-\hat{\mathbf{w}}=\hat{\mathbf{u}}^{*}
+\hat{\mathbf{w}}=\hat{\mathbf{u}}^{\ast}
 $$
 
 其中 $\mathbf{X}$ 的第 $n$ 行为 $\mathbf{x}_n^{T}$，$\mathbf{d}$ 的第 $n$ 项为 $p[n-d]$。
 
-实现上直接调用 `numpy.linalg.lstsq` 而不显式构造 $\mathbf{R}$：$\mathbf{R}$ 的元素究竟对应 $\mathbb{E}[x_ix_j^{*}]$ 还是 $\mathbb{E}[x_i^{*}x_j]$ 极易写反，交给最小二乘求解器可规避这一类错误。
+实现上直接调用 `numpy.linalg.lstsq` 而不显式构造 $\mathbf{R}$：$\mathbf{R}$ 的元素究竟对应 $\mathbb{E}[x_ix_j^{\ast}]$ 还是 $\mathbb{E}[x_i^{\ast}x_j]$ 极易写反，交给最小二乘求解器可规避这一类错误。
 
 **Tikhonov 正则化**（`reg`，默认 $10^{-3}$）。信道存在深零点、训练序列过短或噪声较强时 $\mathbf{X}^{T}\mathbf{X}$ 接近奇异，权重会爆炸。构造增广问题：
 
@@ -533,7 +533,7 @@ $$
 - 输入向量：$\mathbf{x}_n=[r[n],r[n-1],\dots,r[n-M+1]]^{T}$
 - 滤波器输出：$y[n]=\mathbf{w}^{H}\mathbf{x}_n$
 - 瞬时误差：$e[n]=p[n-d]-y[n]$
-- 权重更新：$\mathbf{w}\leftarrow\mathbf{w}+\mu\,e^{*}[n]\,\mathbf{x}_n$
+- 权重更新：$\mathbf{w}\leftarrow\mathbf{w}+\mu\,e^{\ast}[n]\,\mathbf{x}_n$
 
 $\mu$ 为步长。以训练序列为期望响应逐符号迭代。默认求解器为 Wiener；LMS 作为对照保留。
 
@@ -544,9 +544,9 @@ $\mu$ 为步长。以训练序列为期望响应逐符号迭代。默认求解�
 **合成响应与信干噪比**。把估计信道与均衡器卷积，得到从数据符号到均衡器输出的等效响应：
 
 $$
-g=h*\mathbf{w}^{*},
+g=h\ast\mathbf{w}^{\ast},
 \qquad
-g[j]=\sum_{l}h[l]\,w^{*}[j-l]
+g[j]=\sum_{l}h[l]\,w^{\ast}[j-l]
 $$
 
 理想情况下 $g$ 为冲激；实际存在残余码间干扰。令 $d$ 为目标抽头，则
