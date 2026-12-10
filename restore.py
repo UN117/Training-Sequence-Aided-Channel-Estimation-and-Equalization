@@ -175,7 +175,7 @@ def main() -> int:
         return 1
 
     rx = np.load(rx_path)
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta = json.loads(meta_path.read_text(encoding="utf-8-sig"))
     np_len = int(meta.get("np_len", meta.get("n", 127)))
     n_data = int(meta["n_data_symbols"])
     n_bytes = int(meta["n_bytes"])

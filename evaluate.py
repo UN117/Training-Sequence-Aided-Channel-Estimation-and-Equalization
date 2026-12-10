@@ -313,7 +313,7 @@ def main() -> int:
         from transform import seq_zc
 
         rx = np.load(args.rx)
-        meta = json.loads(Path(args.meta).read_text(encoding="utf-8"))
+        meta = json.loads(Path(args.meta).read_text(encoding="utf-8-sig"))
         np_len = int(meta.get("np_len", meta.get("n", 127)))
         probe = seq_zc(np_len, int(meta.get("zc_u", meta.get("u", 1))))
 
